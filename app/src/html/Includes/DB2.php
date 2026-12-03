@@ -55,6 +55,19 @@ class DB2 {
 		}
 	}
 
+	//Keep database logins out of var_dump() and print_r() output.
+	public function __debugInfo() {
+		$info = get_object_vars( $this );
+		if ( is_array( $info['offloaded'] ) ) {
+			foreach ( $info['offloaded'] as $id => $connectionData ) {
+				if ( isset( $connectionData['user'] ) ) $info['offloaded'][$id]['user'] = '[hidden]';
+				if ( isset( $connectionData['pass'] ) ) $info['offloaded'][$id]['pass'] = '[hidden]';
+			}
+		}
+
+		return $info;
+	}
+
 	protected function createUserLogTable() {
 		if ( !mysqli_query( $this->db, "CREATE TABLE IF NOT EXISTS " . DB::quoteIdentifier( SECONDARYDB ) . ".`externallinks_userlog` (
 								  `log_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,

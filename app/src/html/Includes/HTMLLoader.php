@@ -45,6 +45,8 @@ class HTMLLoader {
 				exit( 50 );
 			}
 		}
+		//Language codes are used in a file path, so only allow plain codes like "en" or "pt-br".
+		if( !is_string( $langCode ) || !preg_match( '/\A[A-Za-z0-9_\-]+\z/', $langCode ) ) $langCode = 'en';
 		if( $i18nPath === false ) {
 			if( file_exists( __DIR__ . "/../i18n/" . $langCode . ".json" ) ) {
 				$this->i18n = file_get_contents( __DIR__ . "/../i18n/" . $langCode . ".json" );
@@ -101,10 +103,32 @@ class HTMLLoader {
 		$this->afterLoadedElements[$element] = $value;
 	}
 
+	//Escape a value for HTML.  Unlike plain htmlspecialchars(), this also encodes { and }, because finalize() expands
+	//{{{message}}} placeholders anywhere in the page, including inside values that were inserted earlier.
+	public static function escapeHTML( $value, $flags = ENT_QUOTES | ENT_SUBSTITUTE, $encoding = 'UTF-8' ) {
+		return str_replace( [ '{', '}' ], [ '&#123;', '&#125;' ],
+		                    htmlspecialchars( (string)$value, $flags | ENT_QUOTES, $encoding )
+		);
+	}
+
 	public static function escapeExternalLabel( $label ) {
 		$label = html_entity_decode( (string)$label, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 
-		return htmlspecialchars( $label, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8' );
+		return self::escapeHTML( $label, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8' );
+	}
+
+	//Escape a URL for an href attribute.  Anything with a scheme other than http, https or ftp, such as javascript:,
+	//is replaced with '#', so clicking the link can't run code.
+	public static function escapeURLAttribute( $url ) {
+		$url = (string)$url;
+		//Browsers ignore control characters and spaces in a scheme, so drop them before checking it.
+		$test = preg_replace( '/[\x00-\x20]+/', '', html_entity_decode( $url, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+		if( preg_match( '/^([a-z][a-z0-9+.\-]*):/i', $test, $match ) &&
+		    !in_array( strtolower( $match[1] ), [ 'http', 'https', 'ftp' ], true ) ) {
+			$url = '#';
+		}
+
+		return self::escapeHTML( $url );
 	}
 
 	public static function escapeExternalLabels( $labels ) {
@@ -141,8 +165,9 @@ class HTMLLoader {
 	}
 
 	public function setUserMenuElement( $lang, $user = false, $id = false ) {
-		global $accessibleWikis, $languages;
+		global $accessibleWikis, $languages, $oauthObject;
 		$elementText = "";
+		$returnTo = htmlspecialchars( urlencode( "https://" . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] ), ENT_QUOTES );
 		if( $user === false ) {
 			$elementText = "<li class=\"dropdown\" id=\"usermenudropdown\" onclick=\"openUserMenu()\" onmouseover=\"openUserMenu()\" onmouseout=\"closeUserMenu()\">
 						<a href=\"#\" class=\"dropdown-toggle\" role=\"button\"
@@ -150,8 +175,7 @@ class HTMLLoader {
 						   aria-expanded=\"false\"
 						   id=\"usermenudropdowna\"><strong>{{{notloggedin}}}</strong> <span class=\"caret\"></span></a>
 						<ul class=\"dropdown-menu\">
-							<li><a href=\"oauthcallback.php?action=login&wiki=" . WIKIPEDIA . "&returnto=https://" .
-			               $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'];
+							<li><a href=\"oauthcallback.php?action=login&wiki=" . WIKIPEDIA . "&returnto=" . $returnTo;
 			if( defined( 'GUIFULLAUTH' ) ) $elementText .= "&fullauth=1";
 			$elementText .= "\"><span class=\"glyphicon glyphicon-log-in\"></span> {{{loginbutton}}}</a></li>
 						</ul>";
@@ -164,8 +188,9 @@ class HTMLLoader {
 						<ul class=\"dropdown-menu\">
 							<li><a href=\"index.php?page=user&id=" . $id . "&wiki=" . WIKIPEDIA . "\"><span class=\"glyphicon glyphicon-list-alt\"></span> {{{usermebutton}}}</a></li>
 							<li><a href=\"index.php?page=userpreferences\"><span class=\"glyphicon glyphicon-wrench\"></span> {{{userpreferences}}}</a></li>
-							<li><a href=\"oauthcallback.php?action=logout&returnto=https://" . $_SERVER['HTTP_HOST'] .
-			               $_SERVER['REQUEST_URI'] . "\"><span class=\"glyphicon glyphicon-log-out\"></span> {{{logoutbutton}}}</a></li>
+							<li><a href=\"oauthcallback.php?action=logout&token=" .
+			               ( is_object( $oauthObject ) ? urlencode( (string)$oauthObject->getCSRFToken() ) : '' ) .
+			               "&returnto=" . $returnTo . "\"><span class=\"glyphicon glyphicon-log-out\"></span> {{{logoutbutton}}}</a></li>
 							<li role=\"separator\" class=\"divider\"></li>
 	                            <li class=\"dropdown-header\"><span class=\"glyphicon glyphicon-globe\" aria-hidden=\"true\"></span> {{{selectwiki}}}</li>
 								<li class=\"dropdown\" id=\"userwikidropdown\" onclick=\"toggleWikiMenu()\"><a href=\"#\" class=\"dropdown-toggle\" role=\"button\"

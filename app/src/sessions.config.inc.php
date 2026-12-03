@@ -2,9 +2,10 @@
 
 $sessionUseDB = false;
 
-$sessionHttpOnly = false;
+$sessionHttpOnly = true;
 
-$sessionSecure = false;
+//Set this to false in sessions.config.local.inc.php only if the interface isn't served over HTTPS.
+$sessionSecure = true;
 
 $sessionLifeTime = "30 days";
 

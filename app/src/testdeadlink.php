@@ -44,7 +44,7 @@ if( empty( $_POST ) ) {
 	$jsonOut['error'] = "nocommand";
 	$jsonOut['errormessage'] = "You must provide inputs.";
 } else {
-	if( empty( $_POST['authcode'] ) || array_search( $_POST['authcode'], $accessCodes ) === false ) {
+	if( empty( $_POST['authcode'] ) || !is_string( $_POST['authcode'] ) || !in_array( $_POST['authcode'], array_map( 'strval', $accessCodes ), true ) ) {
 		dieAuthError();
 	}
 	if( empty( $_POST['urls'] ) ) {

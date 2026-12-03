@@ -24,6 +24,9 @@ date_default_timezone_set( "UTC" );
 $path = dirname( __FILE__ ) . DIRECTORY_SEPARATOR . "../";
 
 @header( 'Content-Type: text/html', true );
+//Don't let other sites frame the interface.
+@header( "Content-Security-Policy: frame-ancestors 'self'", true );
+@header( 'X-Frame-Options: SAMEORIGIN', true );
 
 if( file_exists( 'setpath.php' ) ) require_once( 'setpath.php' );
 
@@ -43,20 +46,23 @@ $sessionObject = new Session();
 
 $sessionObject->start();
 $clearChecksum = false;
+//Wiki names are plain names like "enwiki".  Ignore anything else, since the name ends up in SQL and file paths.
+if( isset( $_GET['wiki'] ) && ( !is_string( $_GET['wiki'] ) || !preg_match( '/\A[A-Za-z0-9_\-]+\z/', $_GET['wiki'] ) ) ) unset( $_GET['wiki'] );
 if( isset( $_GET['wiki'] ) ) {
 	if( !isset( $_SESSION['setwiki'] ) || $_GET['wiki'] != $_SESSION['setwiki'] ) $clearChecksum = true;
 	$_SESSION['setwiki'] = $_GET['wiki'];
 }
-if( isset( $_GET['lang'] ) ) {
+if( isset( $_GET['lang'] ) && is_string( $_GET['lang'] ) && preg_match( '/\A[A-Za-z0-9_\-]+\z/', $_GET['lang'] ) ) {
 	$_SESSION['setlang'] = $_GET['lang'];
 }
 if( isset( $_SESSION['setwiki'] ) ) {
 	define( 'WIKIPEDIA', $_SESSION['setwiki'] );
 }
 if( !empty( $_GET['debug'] ) ) {
-	$_SESSION['debug'] = true;
+	//User::__construct() only turns debug mode on for users allowed to use it, from the next page load.
+	$_SESSION['debugrequested'] = true;
 }
-if( isset( $_SESSION['debug'] ) ) {
+if( isset( $_SESSION['debugmode'] ) ) {
 	define( 'IAVERBOSE', true );
 }
 
@@ -67,7 +73,7 @@ if( !defined( 'WIKIPEDIA' ) && isset( $_SERVER['HTTP_REFERER'] ) ) {
 
 date_default_timezone_set( "UTC" );
 if( !defined( 'USEWEBINTERFACE' ) ) define( 'USEWEBINTERFACE', 1 );
-if( isset( $_SESSION['debug'] ) ) {
+if( isset( $_SESSION['debugmode'] ) ) {
 	error_reporting( E_ALL );
 } else {
 	error_reporting( E_COMPILE_ERROR | E_ERROR );

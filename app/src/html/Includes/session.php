@@ -81,8 +81,14 @@ class Session {
 		// Get session cookie parameters
 		$cookieParams = session_get_cookie_params();
 		//session_regenerate_id( true );
-		@session_set_cookie_params( strtotime( $sessionLifeTime ) - time(), $path,
-		                            $cookieParams["domain"], $sessionSecure, $sessionHttpOnly
+		@session_set_cookie_params( [
+			                            'lifetime' => strtotime( $sessionLifeTime ) - time(),
+			                            'path'     => $path,
+			                            'domain'   => $cookieParams["domain"],
+			                            'secure'   => $sessionSecure,
+			                            'httponly' => $sessionHttpOnly,
+			                            'samesite' => 'Lax'
+		                            ]
 		);
 	}
 

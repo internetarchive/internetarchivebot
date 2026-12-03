@@ -73,6 +73,8 @@ $CIDChromiumSocket = sys_get_temp_dir();
 $publicHTMLPath = "html/";
 
 $disableInterface = false;
+//html/setup.php only runs with ?token= set to this value.  Leave it empty to turn the installer off.
+$setupToken = "";
 $interfaceMaster = [
 	'inheritsgroups' => [ 'root' ],
 	'inheritsflags'  => [ 'defineusergroups', 'configurewiki' ],

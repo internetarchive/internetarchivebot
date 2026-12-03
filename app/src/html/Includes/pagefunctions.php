@@ -18,11 +18,11 @@ function getLogText( $logEntry ) {
 	if ( $logEntry['locale'] != WIKIPEDIA ) $logTemplate .= "<small>({$logEntry['locale']})</small>";
 	$logTemplate .= " {{{" . $logEntry['log_type'] . $logEntry['log_action'] . "}}}";
 	if ( !empty( $logEntry['log_reason'] ) ) {
-		$logTemplate .= " <i>(" . htmlspecialchars( $logEntry['log_reason'] ) . ")</i>";
+		$logTemplate .= " <i>(" . HTMLLoader::escapeHTML( $logEntry['log_reason'] ) . ")</i>";
 	}
 	$logText = new HTMLLoader( $logTemplate, $userObject->getLanguage() );
 	$logText->assignAfterElement( "urlmetaobject",
-		"<a href=\"{{metalogobject}}\">{{htmllogobjecttext}}</a><sup>(<a href=\"{{htmllogobjecttext}}\"><span class=\"glyphicon glyphicon-link\" aria-hidden=\"true\"></span></a>)</sup>"
+		"<a href=\"{{metalogobject}}\">{{htmllogobjecttext}}</a><sup>(<a href=\"{{htmllogobjecthref}}\"><span class=\"glyphicon glyphicon-link\" aria-hidden=\"true\"></span></a>)</sup>"
 	);
 	$logText->assignAfterElement( "metalogobject",
 		"index.php?page=manageurlsingle&url=" . urlencode( $logEntry['log_object_text'] )
@@ -32,8 +32,10 @@ function getLogText( $logEntry ) {
 		$logText->assignAfterElement( "targetuserid", $userCache[$logEntry['log_object']]['user_id'] );
 	}
 	if ( $logEntry['log_type'] == "permissionchange" ) {
-		$added = array_diff( unserialize( $logEntry['log_to'] ), unserialize( $logEntry['log_from'] ) );
-		$removed = array_diff( unserialize( $logEntry['log_from'] ), unserialize( $logEntry['log_to'] ) );
+		$logTo = unserialize( $logEntry['log_to'], [ 'allowed_classes' => false ] );
+		$logFrom = unserialize( $logEntry['log_from'], [ 'allowed_classes' => false ] );
+		$added = array_diff( $logTo, $logFrom );
+		$removed = array_diff( $logFrom, $logTo );
 		$logText->assignAfterElement( "logfrom", implode( ", ", $added ) );
 		$logText->assignAfterElement( "logto", implode( ", ", $removed ) );
 	} elseif ( $logEntry['log_action'] == "changestate" ) {
@@ -141,16 +143,27 @@ function getLogText( $logEntry ) {
 		);
 		$logText->assignAfterElement( "logto", ( is_null( $logEntry['log_to'] ) ? "{{{none}}}" : $logEntry['log_to'] )
 		);
+		//Archive URL changes link to both URLs, so make sure neither can be a javascript: link.
+		$escapeLogValue = $logEntry['log_action'] == "changearchive" ? 'HTMLLoader::escapeURLAttribute' :
+			'HTMLLoader::escapeHTML';
 		$logText->assignAfterElement( "htmllogfrom",
-			( is_null( $logEntry['log_from'] ) ? "{{{none}}}" : htmlspecialchars( $logEntry['log_from'] ) )
+			( is_null( $logEntry['log_from'] ) ? "{{{none}}}" : $escapeLogValue( $logEntry['log_from'] ) )
 		);
 		$logText->assignAfterElement( "htmllogto",
-			( is_null( $logEntry['log_to'] ) ? "{{{none}}}" : htmlspecialchars( $logEntry['log_to'] ) )
+			( is_null( $logEntry['log_to'] ) ? "{{{none}}}" : $escapeLogValue( $logEntry['log_to'] ) )
 		);
 	}
 	$logText->assignAfterElement( "logobject", $logEntry['log_object'] );
 	$logText->assignAfterElement( "logobjecttext", $logEntry['log_object_text'] );
-	$logText->assignAfterElement( "htmllogobjecttext", htmlspecialchars( $logEntry['log_object_text'] ) );
+	//False positive reports link to the URL itself, so make sure it can't be a javascript: link.
+	if ( $logEntry['log_type'] == "fpreport" ) {
+		$logText->assignAfterElement( "htmllogobjecttext",
+			HTMLLoader::escapeURLAttribute( $logEntry['log_object_text'] )
+		);
+	} else {
+		$logText->assignAfterElement( "htmllogobjecttext", HTMLLoader::escapeHTML( $logEntry['log_object_text'] ) );
+	}
+	$logText->assignAfterElement( "htmllogobjecthref", HTMLLoader::escapeURLAttribute( $logEntry['log_object_text'] ) );
 	$logText->finalize();
 
 	return $logText->getLoadedTemplate();
@@ -369,7 +382,8 @@ function loadToSPage() {
 	global $mainHTML, $userObject, $oauthObject, $loadedArguments, $dbObject;
 	if ( isset( $loadedArguments['tosaccept'] ) ) {
 		if ( isset( $loadedArguments['token'] ) ) {
-			if ( $loadedArguments['token'] == $oauthObject->getCSRFToken() ) {
+			if ( is_string( $loadedArguments['token'] ) && is_string( $oauthObject->getCSRFToken() ) &&
+			     hash_equals( $oauthObject->getCSRFToken(), $loadedArguments['token'] ) ) {
 				if ( $loadedArguments['tosaccept'] == "yes" ) {
 					$dbObject->insertLogEntry( WIKIPEDIA, WIKIPEDIA, "tos", "accept", 0, "",
 						$userObject->getUserLinkID()
@@ -494,7 +508,7 @@ function loadUserPage( $returnLoader = false ) {
 	$form = "<hr>\n";
 	if ( $userObject->validatePermission( "blockuser" ) === true || $userObject->validatePermission( "unblockuser" ) ) {
 		$form .= "<form class=\"form-inline\" id=\"blockform\" name=\"blockform\" method=\"post\" action=\"index.php?page=user&action=toggleblock&id=" .
-			htmlspecialchars( $loadedArguments['id'] ) . "\">
+			HTMLLoader::escapeHTML( $loadedArguments['id'] ) . "\">
   <div class=\"form-group\">
     <input type=\"text\" class=\"form-control\" name=\"reason\" id=\"reason\" placeholder=\"{{{blockreasonplaceholder}}}\"";
 		if ( $userObject2->isBlocked() === true &&
@@ -536,7 +550,7 @@ function loadUserPage( $returnLoader = false ) {
 	} else {
 		$form =
 			"<form id=\"userrightsform\" name=\"userrightsform\" method=\"post\" action=\"index.php?page=user&action=changepermissions&id=" .
-			htmlspecialchars( $loadedArguments['id'] ) . "\">\n";
+			HTMLLoader::escapeHTML( $loadedArguments['id'] ) . "\">\n";
 		$form .= "<label class=\"form-inline\"><h4>{{{groups}}}: </h4></label>";
 		$columnCounter = 0;
 		foreach ( $userGroups as $group => $junk ) {
@@ -840,7 +854,7 @@ function loadBotQueue( &$jsonOutAPI = false ) {
 				'id' => $result['queue_id'], 'status' => $status, 'requestedby' => $result['user_name'],
 				'targetwiki' => $result['wiki'], 'queued' => $result['queue_timestamp'],
 				'lastupdate' => $result['status_timestamp'], 'totalpages' => $result['worker_target'],
-				'completedpages' => $result['worker_finished'], 'runstats' => unserialize( $result['run_stats'] )
+				'completedpages' => $result['worker_finished'], 'runstats' => unserialize( $result['run_stats'], [ 'allowed_classes' => false ] )
 			];
 		}
 	}
@@ -988,11 +1002,11 @@ function loadFPReportMeta( &$jsonOut = false ) {
 			} elseif ( $result['report_status'] == 2 ) $table .= " class=\"danger\"";
 			else $table .= " class=\"warning\"";
 			$table .= ">\n";
-			$table .= "<td><a href=\"" . htmlspecialchars( $result['url'] ) . "\">" .
-				htmlspecialchars( $result['url'] ) .
+			$table .= "<td><a href=\"" . HTMLLoader::escapeURLAttribute( $result['url'] ) . "\">" .
+				HTMLLoader::escapeHTML( $result['url'] ) .
 				"</a></td>\n";
 			$table .= "<td>" .
-				htmlspecialchars( (string)$result['report_error'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) .
+				HTMLLoader::escapeHTML( (string)$result['report_error'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) .
 				"</td>\n";
 			$table .= "<td><a href=\"index.php?page=user&id=" . $result['user_id'] . "&wiki=" . $result['wiki'] .
 				"\">" . $result['user_name'] .
@@ -1071,7 +1085,7 @@ function loadUserSearch() {
 	$bodyHTML = new HTMLLoader( "usersearch", $userObject->getLanguage() );
 	if ( isset( $loadedArguments['username'] ) ) {
 		$bodyHTML->assignElement( "usernamevalueelement",
-			" value=\"" . htmlspecialchars( $loadedArguments['username'] ) . "\""
+			" value=\"" . HTMLLoader::escapeHTML( $loadedArguments['username'] ) . "\""
 		);
 		$sql = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_user WHERE `wiki` = '" . WIKIPEDIA . "' AND `user_name` = '" .
 			$dbObject->sanitize( $loadedArguments['username'] ) . "';";
@@ -1196,7 +1210,7 @@ function loadFPReporter() {
 			}
 		}
 		$loadedArguments['fplist'] = implode( "\n", $urls );
-		$bodyHTML->assignElement( "fplistvalue", htmlspecialchars( $loadedArguments['fplist'] ) );
+		$bodyHTML->assignElement( "fplistvalue", HTMLLoader::escapeHTML( $loadedArguments['fplist'] ) );
 	}
 	if ( isset( $loadedArguments['fplist'] ) &&
 		( !isset( $loadedArguments['pagenumber'] ) || $loadedArguments['pagenumber'] != 1 )
@@ -1229,13 +1243,13 @@ function loadFPReporter() {
 		$notfound = array_flip( $notfound );
 		$urlList = "";
 		foreach ( $notfound as $url ) {
-			$urlList .= "<li><a href=\"" . htmlspecialchars( $url ) . "\">" . htmlspecialchars( $url ) . "</a></li>\n";
+			$urlList .= "<li><a href=\"" . HTMLLoader::escapeURLAttribute( $url ) . "\">" . HTMLLoader::escapeHTML( $url ) . "</a></li>\n";
 		}
 		$bodyHTML->assignElement( "fplistbullet4", ( empty( $urlList ) ? "&mdash;" : $urlList ) );
 		if ( empty( $urlList ) ) $bodyHTML->assignElement( "notfounddisplay", "none" );
 		$urlList = "";
 		foreach ( $notDead as $url ) {
-			$urlList .= "<li><a href=\"" . htmlspecialchars( $url ) . "\">" . htmlspecialchars( $url ) . "</a></li>\n";
+			$urlList .= "<li><a href=\"" . HTMLLoader::escapeURLAttribute( $url ) . "\">" . HTMLLoader::escapeHTML( $url ) . "</a></li>\n";
 		}
 		$bodyHTML->assignElement( "fplistbullet5", ( empty( $urlList ) ? "&mdash;" : $urlList ) );
 		if ( empty( $urlList ) ) $bodyHTML->assignElement( "notdeaddisplay", "none" );
@@ -1249,9 +1263,9 @@ function loadFPReporter() {
 		$urlList = "";
 		$index = 0;
 		foreach ( $alreadyReported as $url => $error ) {
-			$urlList .= "<li><a href=\"" . htmlspecialchars( $url ) . "\">" . htmlspecialchars( $url ) .
+			$urlList .= "<li><a href=\"" . HTMLLoader::escapeURLAttribute( $url ) . "\">" . HTMLLoader::escapeHTML( $url ) .
 				"</a> (" .
-				htmlspecialchars( $error ) . ")</li>\n";
+				HTMLLoader::escapeHTML( $error ) . ")</li>\n";
 			$alreadyReported[$url] = $index;
 			$index++;
 		}
@@ -1299,13 +1313,13 @@ function loadFPReporter() {
 		}
 		$urlList = "";
 		foreach ( array_merge( $toReset, $toWhitelist ) as $url ) {
-			$urlList .= "<li><a href=\"" . htmlspecialchars( $url ) . "\">" . htmlspecialchars( $url ) . "</a></li>\n";
+			$urlList .= "<li><a href=\"" . HTMLLoader::escapeURLAttribute( $url ) . "\">" . HTMLLoader::escapeHTML( $url ) . "</a></li>\n";
 		}
 		$bodyHTML->assignElement( "fplistbullet2", ( empty( $urlList ) ? "&mdash;" : $urlList ) );
 		if ( empty( $urlList ) ) $bodyHTML->assignElement( "toresetdisplay", "none" );
 		$urlList = "";
 		foreach ( $toReport as $url ) {
-			$urlList .= "<li><a href=\"" . htmlspecialchars( $url ) . "\">" . htmlspecialchars( $url ) . "</a> (" .
+			$urlList .= "<li><a href=\"" . HTMLLoader::escapeURLAttribute( $url ) . "\">" . HTMLLoader::escapeHTML( $url ) . "</a> (" .
 				( isset( $errors[$url] ) ? $errors[$url] : "{{{unknownerror}}}" ) . ")</li>\n";
 		}
 		$bodyHTML->assignElement( "fplistbullet1", ( empty( $urlList ) ? "&mdash;" : $urlList ) );
@@ -2049,7 +2063,9 @@ function loadURLInterface() {
 				);
 			}
 			if ( !is_null( $result['archive_url'] ) ) {
-				$bodyHTML->assignElement( "archiveurlvalue", " value=\"{$result['archive_url']}\"" );
+				$bodyHTML->assignElement( "archiveurlvalue",
+				" value=\"" . HTMLLoader::escapeHTML( $result['archive_url'], ENT_QUOTES ) . "\""
+			);
 				$bodyHTML->assignElement( "snapshottime",
 					DataGenerator::strftime( $dateFormats['syntax']['@default']['format'],
 						strtotime( $result['archive_time'] )
@@ -2172,8 +2188,8 @@ function loadURLInterface() {
 				$pagesElement = "";
 				foreach ( $pages as $page ) {
 					$pagesElement .= "<li><a href=\"" . $accessibleWikis[WIKIPEDIA]['rooturl'] . "wiki/" .
-						htmlspecialchars( rawurlencode( $page ) ) . "\">" .
-						htmlspecialchars( $page ) .
+						HTMLLoader::escapeHTML( rawurlencode( $page ) ) . "\">" .
+						HTMLLoader::escapeHTML( $page ) .
 						"</a></li>\n";
 					$_SESSION['urlpagelist'][] = $page;
 				}
@@ -2211,7 +2227,7 @@ function loadURLInterface() {
 					);
 					$logObject->assignAfterElement( 'httpcode', $entry['reported_code'] );
 					$logObject->assignAfterElement( 'reportederror',
-						htmlspecialchars( (string)$entry['reported_error'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' )
+						HTMLLoader::escapeHTML( (string)$entry['reported_error'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' )
 					);
 					$junk = [
 						0 => '{{{alive}}}',
@@ -2235,8 +2251,9 @@ function loadURLInterface() {
 			$bodyHTML->assignElement( "urlformdisplaycontrol", "none" );
 		}
 		$bodyHTML->assignElement( "urlencodedurl", urlencode( $loadedArguments['url'] ) );
-		$bodyHTML->assignAfterElement( "url", htmlspecialchars( $loadedArguments['url'] ) );
-		$bodyHTML->assignElement( "urlvalueelement", " value={{url}}" );
+		$bodyHTML->assignAfterElement( "url", HTMLLoader::escapeHTML( $loadedArguments['url'], ENT_QUOTES ) );
+		$bodyHTML->assignAfterElement( "urlhref", HTMLLoader::escapeURLAttribute( $loadedArguments['url'] ) );
+		$bodyHTML->assignElement( "urlvalueelement", " value=\"{{url}}\"" );
 	} else {
 		$bodyHTML->assignElement( "urlformdisplaycontrol", "none" );
 	}
@@ -2269,9 +2286,9 @@ function loadDomainInterface() {
 			$bodyHTML->assignElement( "urlformdisplaycontrol", "none" );
 			goto domainfinish;
 		}
-		$bodyHTML->assignElement( "domainsearchvalue", htmlspecialchars( $loadedArguments['domainsearch'] ) );
+		$bodyHTML->assignElement( "domainsearchvalue", HTMLLoader::escapeHTML( $loadedArguments['domainsearch'] ) );
 		$bodyHTML->assignElement( "domainvalueelement",
-			"value=\"" . htmlspecialchars( $loadedArguments['domainsearch'] ) . "\""
+			"value=\"" . HTMLLoader::escapeHTML( $loadedArguments['domainsearch'] ) . "\""
 		);
 		$domainCheckboxes = "";
 		if ( ( !isset( $loadedArguments['pageaction'] ) || $loadedArguments['pageaction'] != "submitpaywalls" ) &&
@@ -2284,9 +2301,9 @@ function loadDomainInterface() {
 					if ( $column === 1 ) $domainCheckboxes .= "<div class=\"row\">\n";
 					$domainCheckboxes .= "<div class=\"col-md-4\">\n";
 					$domainCheckboxes .= "<label class=\"checkbox-inline\">\n";
-					$domainCheckboxes .= "<input aria-label=\"" . htmlspecialchars( $result['domain'] ) .
+					$domainCheckboxes .= "<input aria-label=\"" . HTMLLoader::escapeHTML( $result['domain'] ) .
 						"\" type=\"checkbox\" id=\"{$result['paywall_id']}\" name=\"{$result['paywall_id']}\">\n";
-					$domainCheckboxes .= "<span aria-hidden=\"true\">" . htmlspecialchars( $result['domain'] ) .
+					$domainCheckboxes .= "<span aria-hidden=\"true\">" . HTMLLoader::escapeHTML( $result['domain'] ) .
 						"</span>\n";
 					$domainCheckboxes .= "</label>\n";
 					$domainCheckboxes .= "</div>";
@@ -2332,7 +2349,7 @@ function loadDomainInterface() {
 				$domainList = "";
 				$paywallStatus = -2;
 				while ( $result = $res->fetch_assoc() ) {
-					$domainList .= "<li>" . htmlspecialchars( $result['domain'] ) . "</li>\n";
+					$domainList .= "<li>" . HTMLLoader::escapeHTML( $result['domain'] ) . "</li>\n";
 					if ( $paywallStatus == -2 ) {
 						$paywallStatus = $result['paywall_status'];
 					} elseif ( $paywallStatus != $result['paywall_status'] ) $paywallStatus = -1;
@@ -2692,9 +2709,9 @@ function loadPageAnalyser() {
 
 	if ( isset( $loadedArguments['pagesearch'] ) ) {
 		$bodyHTML->assignElement( "pagevalueelement",
-			"value=\"" . htmlspecialchars( $loadedArguments['pagesearch'] ) . "\""
+			"value=\"" . HTMLLoader::escapeHTML( $loadedArguments['pagesearch'] ) . "\""
 		);
-		$bodyHTML->assignAfterElement( "pagetitle", htmlspecialchars( $loadedArguments['pagesearch'] ) );
+		$bodyHTML->assignAfterElement( "pagetitle", HTMLLoader::escapeHTML( $loadedArguments['pagesearch'] ) );
 		$pageURL = "{{wikiroot}}wiki/{{pagetitle}}";
 	}
 	if ( isset( $loadedArguments['archiveall'] ) && $loadedArguments['archiveall'] == "on" ) {
@@ -2719,23 +2736,23 @@ function loadPageAnalyser() {
 			$tout = new HTMLLoader( "{{{ml{$link['type']}}}}", $userObject->getLanguage() );
 			if ( isset( $link['link'] ) ) {
 				$tout->assignAfterElement( "link",
-					"<a href=\"" . htmlspecialchars( $link['link'] ) .
-					"\">" . htmlspecialchars( $link['link'] ) . "</a>"
+					"<a href=\"" . HTMLLoader::escapeURLAttribute( $link['link'] ) .
+					"\">" . HTMLLoader::escapeHTML( $link['link'] ) . "</a>"
 				);
 			}
 			if ( isset( $link['oldarchive'] ) ) {
 				$tout->assignAfterElement( "oldarchive", "<a href=\"" .
-					htmlspecialchars( $link['oldarchive']
+					HTMLLoader::escapeURLAttribute( $link['oldarchive']
 					) . "\">" .
-					htmlspecialchars( $link['oldarchive']
+					HTMLLoader::escapeHTML( $link['oldarchive']
 					) . "</a>"
 				);
 			}
 			if ( isset( $link['newarchive'] ) ) {
 				$tout->assignAfterElement( "newarchive", "<a href=\"" .
-					htmlspecialchars( $link['newarchive']
+					HTMLLoader::escapeURLAttribute( $link['newarchive']
 					) . "\">" .
-					htmlspecialchars( $link['newarchive']
+					HTMLLoader::escapeHTML( $link['newarchive']
 					) . "</a>"
 				);
 			}
@@ -2784,7 +2801,7 @@ function loadBotQueuer() {
 		if ( isset( $_SESSION[$loadedArguments['loadfrom'] . 'pagelist'] ) &&
 		     ( $loadedArguments['loadfrom'] !== 'domain' || !empty( $_SESSION['domainpagescomplete'] ) ) ) {
 			$bodyHTML->assignElement( "pagelistvalue",
-				htmlspecialchars( implode( "\n",
+				HTMLLoader::escapeHTML( implode( "\n",
 						$_SESSION[$loadedArguments['loadfrom'] . 'pagelist']
 					)
 				)
@@ -2794,7 +2811,7 @@ function loadBotQueuer() {
 		}
 	}
 	if ( isset( $loadedArguments['pagelist'] ) && !empty( $loadedArguments['pagelist'] ) ) {
-		$bodyHTML->assignElement( "pagelistvalue", htmlspecialchars( $loadedArguments['pagelist'] ) );
+		$bodyHTML->assignElement( "pagelistvalue", HTMLLoader::escapeHTML( $loadedArguments['pagelist'] ) );
 	}
 	if ( !API::isEnabled() ) {
 		$mainHTML->setMessageBox( "warning", "{{{botisdisabledheader}}}",
@@ -2837,7 +2854,7 @@ function loadJobViewer( &$jsonOutAPI = false ) {
 		if ( $jsonOutAPI === false ) {
 			$bodyHTML->assignElement( "jobvalueelement", " value=\"{{id}}\"" );
 			$bodyHTML->assignAfterElement( "id",
-				htmlspecialchars( (string)$loadedArguments['id'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' )
+				HTMLLoader::escapeHTML( (string)$loadedArguments['id'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' )
 			);
 		}
 		$sql =
@@ -2852,7 +2869,7 @@ function loadJobViewer( &$jsonOutAPI = false ) {
 					$bodyHTML->assignElement( "bqwiki", "{{{" . $accessibleWikis[$result['wiki']]['i18nsourcename'] .
 						$result['wiki'] . "name}}}"
 					);
-					$bodyHTML->assignElement( "bquser", htmlspecialchars( $result['user_name'] ) );
+					$bodyHTML->assignElement( "bquser", HTMLLoader::escapeHTML( $result['user_name'] ) );
 					$bodyHTML->assignElement( "bqqueuetimestamp", $result['queue_timestamp'] );
 					switch ( $result['queue_status'] ) {
 						case 0:
@@ -2874,7 +2891,7 @@ function loadJobViewer( &$jsonOutAPI = false ) {
 					$tempLoader->finalize();
 					$jsonOut['bqstatus'] = $tempLoader->getLoadedTemplate();
 					$bodyHTML->assignElement( "bqstatus", $tempLoader->getLoadedTemplate() );
-					$result['run_stats'] = unserialize( $result['run_stats'] );
+					$result['run_stats'] = unserialize( $result['run_stats'], [ 'allowed_classes' => false ] );
 					$bodyHTML->assignElement( "pagesmodified",
 						$jsonOut['pagesmodified'] = $result['run_stats']['pagesModified']
 					);
@@ -2953,7 +2970,7 @@ function loadJobViewer( &$jsonOutAPI = false ) {
 							} elseif ( $tOffsetPoint == 0 ) {
 								$tOffsetPoint = $tCount;
 							}
-							$listHTML .= "<a $style href=\"$url\">" . htmlspecialchars( $page['page_title'] ) . "</a>";
+							$listHTML .= "<a $style href=\"$url\">" . HTMLLoader::escapeHTML( $page['page_title'] ) . "</a>";
 							if ( $page['status'] == "complete" ||
 								$page['status'] == "skipped"
 							) {
@@ -3069,7 +3086,7 @@ function loadJobViewer( &$jsonOutAPI = false ) {
 							'lastupdate' => $result['status_timestamp'],
 							'totalpages' => $result['worker_target'],
 							'completedpages' => $result['worker_finished'],
-							'runstats' => unserialize( $result['run_stats'] )
+							'runstats' => unserialize( $result['run_stats'], [ 'allowed_classes' => false ] )
 						]
 					);
 				}
@@ -3342,7 +3359,7 @@ function loadLogViewer() {
 			$logsql .= " `user_name` = '" . $dbObject->sanitize( $loadedArguments['username'] ) .
 				"' AND " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_user.wiki = '" . $dbObject->sanitize( WIKIPEDIA ) . "' AND";
 			$bodyHTML->assignElement( "usernamevalueelement",
-				"value=\"" . htmlspecialchars( $loadedArguments['username'] ) . "\""
+				"value=\"" . HTMLLoader::escapeHTML( $loadedArguments['username'] ) . "\""
 			);
 		}
 		$logsql .= " (" . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_userlog.wiki = '" . $dbObject->sanitize( WIKIPEDIA ) .
@@ -3471,7 +3488,7 @@ function loadLogViewer() {
 			$logsql .= " AND `user_name` = '" . $dbObject->sanitize( $loadedArguments['username'] ) .
 				"' AND " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_user.wiki = '" . $dbObject->sanitize( WIKIPEDIA ) . "'";
 			$bodyHTML->assignElement( "usernamevalueelement",
-				"value=\"" . htmlspecialchars( $loadedArguments['username'] ) . "\""
+				"value=\"" . HTMLLoader::escapeHTML( $loadedArguments['username'] ) . "\""
 			);
 		}
 		$logsql .= " AND (" . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_userlog.wiki = '" . $dbObject->sanitize( WIKIPEDIA ) .
@@ -3573,8 +3590,8 @@ function loadArchiveTemplateDefiner() {
 		$bodyHTML->assignElement( "editorvisibility", "block" );
 		if ( !empty( $loadedArguments['archiveedit'] ) ) {
 			if ( $loadedArguments['archiveedit'] != 1 ) {
-				$bodyHTML->assignElement( "templatename", htmlspecialchars( $loadedArguments['archiveedit'] ) );
-				$bodyHTML->assignAfterElement( "template", htmlspecialchars( $loadedArguments['archiveedit'] ) );
+				$bodyHTML->assignElement( "templatename", HTMLLoader::escapeHTML( $loadedArguments['archiveedit'] ) );
+				$bodyHTML->assignAfterElement( "template", HTMLLoader::escapeHTML( $loadedArguments['archiveedit'] ) );
 				$bodyHTML->assignElement( 'archivenamedisabled', 'readonly="readonly"' );
 				if ( isset( $archiveTemplates[$loadedArguments['archiveedit']] ) ) {
 					$bodyHTML->assignElement( "archivetemplateeditorheader", "{{{editarchivetemplate}}}" );
@@ -3594,13 +3611,13 @@ function loadArchiveTemplateDefiner() {
 		}
 		if ( isset( $loadedArguments['templatename'] ) ) {
 			$bodyHTML->assignElement( "templatename",
-				htmlspecialchars( $loadedArguments['templatename']
+				HTMLLoader::escapeHTML( $loadedArguments['templatename']
 				)
 			);
 		}
 		if ( isset( $loadedArguments['archivetemplatedefinitions'] ) ) {
 			$bodyHTML->assignElement( "archivetemplatedefinitions",
-				htmlspecialchars( $loadedArguments['archivetemplatedefinitions']
+				HTMLLoader::escapeHTML( $loadedArguments['archivetemplatedefinitions']
 				)
 			);
 		}
@@ -3688,10 +3705,10 @@ function loadUserGroupsDefiner() {
 		$bodyHTML->assignElement( "usergroupeditorvisibility", "block" );
 		if ( !empty( $loadedArguments['groupedit'] ) ) {
 			if ( $loadedArguments['groupedit'] != 1 ) {
-				$bodyHTML->assignElement( "usergroupname", htmlspecialchars( $loadedArguments['groupedit'] ) );
+				$bodyHTML->assignElement( "usergroupname", HTMLLoader::escapeHTML( $loadedArguments['groupedit'] ) );
 				if ( isset( $userGroups[$loadedArguments['groupedit']] ) ) {
 					$bodyHTML->assignElement( "usergroupeditorheader", "{{{editusergroupheader}}}" );
-					$bodyHTML->assignAfterElement( "group", htmlspecialchars( $loadedArguments['groupedit'] ) );
+					$bodyHTML->assignAfterElement( "group", HTMLLoader::escapeHTML( $loadedArguments['groupedit'] ) );
 					$bodyHTML->assignElement( "inheritsgroups",
 						implode( ", ",
 							$userGroups[$loadedArguments['groupedit']]['inheritsgroups']
@@ -3745,13 +3762,13 @@ function loadUserGroupsDefiner() {
 		}
 		if ( isset( $loadedArguments['usergroupname'] ) ) {
 			$bodyHTML->assignElement( "usergroupname",
-				htmlspecialchars( $loadedArguments['usergroupname']
+				HTMLLoader::escapeHTML( $loadedArguments['usergroupname']
 				)
 			);
 		}
 		if ( isset( $loadedArguments['inheritsgroups'] ) ) {
 			$bodyHTML->assignElement( "inheritsgroups",
-				htmlspecialchars( $loadedArguments['inheritsgroups']
+				HTMLLoader::escapeHTML( $loadedArguments['inheritsgroups']
 				)
 			);
 		}
@@ -3764,13 +3781,13 @@ function loadUserGroupsDefiner() {
 		}
 		if ( isset( $loadedArguments['assigngroups'] ) ) {
 			$bodyHTML->assignElement( "assigngroups",
-				htmlspecialchars( $loadedArguments['assigngroups']
+				HTMLLoader::escapeHTML( $loadedArguments['assigngroups']
 				)
 			);
 		}
 		if ( isset( $loadedArguments['removegroups'] ) ) {
 			$bodyHTML->assignElement( "removegroups",
-				htmlspecialchars( $loadedArguments['removegroups']
+				HTMLLoader::escapeHTML( $loadedArguments['removegroups']
 				)
 			);
 		}
@@ -3793,25 +3810,25 @@ function loadUserGroupsDefiner() {
 		}
 		if ( isset( $loadedArguments['registeredlatest'] ) ) {
 			$bodyHTML->assignElement( "registeredlatest",
-				htmlspecialchars( $loadedArguments['registeredlatest']
+				HTMLLoader::escapeHTML( $loadedArguments['registeredlatest']
 				)
 			);
 		}
 		if ( isset( $loadedArguments['lowesteditcount'] ) ) {
 			$bodyHTML->assignElement( "lowesteditcount",
-				htmlspecialchars( $loadedArguments['lowesteditcount']
+				HTMLLoader::escapeHTML( $loadedArguments['lowesteditcount']
 				)
 			);
 		}
 		if ( isset( $loadedArguments['withwikigroup'] ) ) {
 			$bodyHTML->assignElement( "withwikigroup",
-				htmlspecialchars( $loadedArguments['withwikigroup']
+				HTMLLoader::escapeHTML( $loadedArguments['withwikigroup']
 				)
 			);
 		}
 		if ( isset( $loadedArguments['withwikiright'] ) ) {
 			$bodyHTML->assignElement( "withwikiright",
-				htmlspecialchars( $loadedArguments['withwikiright']
+				HTMLLoader::escapeHTML( $loadedArguments['withwikiright']
 				)
 			);
 		}
@@ -3854,19 +3871,19 @@ function loadSetup1() {
 	}
 	if ( isset( $loadedArguments['userAgent'] ) ) {
 		$bodyHTML->assignElement( "userAgent",
-			htmlspecialchars( $loadedArguments['userAgent']
+			HTMLLoader::escapeHTML( $loadedArguments['userAgent']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['cidUserAgent'] ) ) {
 		$bodyHTML->assignElement( "cidUserAgent",
-			htmlspecialchars( $loadedArguments['cidUserAgent']
+			HTMLLoader::escapeHTML( $loadedArguments['cidUserAgent']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['taskname'] ) ) {
 		$bodyHTML->assignElement( "taskname",
-			htmlspecialchars( $loadedArguments['taskname']
+			HTMLLoader::escapeHTML( $loadedArguments['taskname']
 			)
 		);
 	}
@@ -3877,13 +3894,13 @@ function loadSetup1() {
 	}
 	if ( isset( $loadedArguments['expectedValue'] ) ) {
 		$bodyHTML->assignElement( "expectedValue",
-			htmlspecialchars( $loadedArguments['expectedValue']
+			HTMLLoader::escapeHTML( $loadedArguments['expectedValue']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['decodeFunction'] ) ) {
 		$bodyHTML->assignElement( "decodeFunction",
-			htmlspecialchars( $loadedArguments['decodeFunction']
+			HTMLLoader::escapeHTML( $loadedArguments['decodeFunction']
 			)
 		);
 	}
@@ -3892,20 +3909,20 @@ function loadSetup1() {
 			$bodyHTML->assignElement( "enableMail1", "checked" );
 		} else $bodyHTML->assignElement( "enableMail0", "checked" );
 	}
-	if ( isset( $loadedArguments['to'] ) ) $bodyHTML->assignElement( "to", htmlspecialchars( $loadedArguments['to'] ) );
+	if ( isset( $loadedArguments['to'] ) ) $bodyHTML->assignElement( "to", HTMLLoader::escapeHTML( $loadedArguments['to'] ) );
 	if ( isset( $loadedArguments['from'] ) ) {
 		$bodyHTML->assignElement( "from",
-			htmlspecialchars( $loadedArguments['from'] )
+			HTMLLoader::escapeHTML( $loadedArguments['from'] )
 		);
 	}
 	if ( isset( $loadedArguments['guifrom'] ) ) {
 		$bodyHTML->assignElement( "guifrom",
-			htmlspecialchars( $loadedArguments['guifrom'] )
+			HTMLLoader::escapeHTML( $loadedArguments['guifrom'] )
 		);
 	}
 	if ( isset( $loadedArguments['guidomainroot'] ) ) {
 		$bodyHTML->assignElement( "guidomainroot",
-			htmlspecialchars( $loadedArguments['guidomainroot']
+			HTMLLoader::escapeHTML( $loadedArguments['guidomainroot']
 			)
 		);
 	}
@@ -3916,13 +3933,13 @@ function loadSetup1() {
 	}
 	if ( isset( $loadedArguments['cidServers'] ) ) {
 		$bodyHTML->assignElement( "cidServers",
-			htmlspecialchars( $loadedArguments['cidServers']
+			HTMLLoader::escapeHTML( $loadedArguments['cidServers']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['cidAuthCode'] ) ) {
 		$bodyHTML->assignElement( "cidAuthCode",
-			htmlspecialchars( $loadedArguments['cidAuthCode']
+			HTMLLoader::escapeHTML( $loadedArguments['cidAuthCode']
 			)
 		);
 	}
@@ -3933,7 +3950,7 @@ function loadSetup1() {
 	}
 	if ( isset( $loadedArguments['defaultWiki'] ) ) {
 		$bodyHTML->assignElement( "defaultWiki",
-			htmlspecialchars( $loadedArguments['defaultWiki']
+			HTMLLoader::escapeHTML( $loadedArguments['defaultWiki']
 			)
 		);
 	}
@@ -3953,47 +3970,47 @@ function loadSetup1() {
 			$bodyHTML->assignElement( "disableEdits1", "checked" );
 		} else $bodyHTML->assignElement( "disableEdits0", "checked" );
 	}
-	$bodyHTML->assignElement( "userAgent", htmlspecialchars( $configuration['userAgent'] ) );
-	$bodyHTML->assignElement( "cidUserAgent", htmlspecialchars( $configuration['cidUserAgent'] ) );
-	$bodyHTML->assignElement( "taskname", htmlspecialchars( $configuration['taskname'] ) );
+	$bodyHTML->assignElement( "userAgent", HTMLLoader::escapeHTML( $configuration['userAgent'] ) );
+	$bodyHTML->assignElement( "cidUserAgent", HTMLLoader::escapeHTML( $configuration['cidUserAgent'] ) );
+	$bodyHTML->assignElement( "taskname", HTMLLoader::escapeHTML( $configuration['taskname'] ) );
 	if ( !isset( $loadedArguments['enableAPILogging'] ) ) {
 		if ( $configuration['enableAPILogging'] === true ) {
 			$bodyHTML->assignElement( "enableAPILogging1", "checked" );
 		} else $bodyHTML->assignElement( "enableAPILogging0", "checked" );
 	}
-	$bodyHTML->assignElement( "expectedValue", htmlspecialchars( $configuration['expectedValue'] ) );
-	$bodyHTML->assignElement( "decodeFunction", htmlspecialchars( $configuration['decodeFunction'] ) );
+	$bodyHTML->assignElement( "expectedValue", HTMLLoader::escapeHTML( $configuration['expectedValue'] ) );
+	$bodyHTML->assignElement( "decodeFunction", HTMLLoader::escapeHTML( $configuration['decodeFunction'] ) );
 	if ( !isset( $loadedArguments['enableMail'] ) ) {
 		if ( $configuration['enableMail'] === true ) {
 			$bodyHTML->assignElement( "enableMail1", "checked" );
 		} else $bodyHTML->assignElement( "enableMail0", "checked" );
 	}
-	$bodyHTML->assignElement( "to", htmlspecialchars( $configuration['to'] ) );
-	$bodyHTML->assignElement( "from", htmlspecialchars( $configuration['from'] ) );
-	$bodyHTML->assignElement( "guifrom", htmlspecialchars( $configuration['guifrom'] ) );
-	$bodyHTML->assignElement( "guidomainroot", htmlspecialchars( $configuration['guidomainroot'] ) );
+	$bodyHTML->assignElement( "to", HTMLLoader::escapeHTML( $configuration['to'] ) );
+	$bodyHTML->assignElement( "from", HTMLLoader::escapeHTML( $configuration['from'] ) );
+	$bodyHTML->assignElement( "guifrom", HTMLLoader::escapeHTML( $configuration['guifrom'] ) );
+	$bodyHTML->assignElement( "guidomainroot", HTMLLoader::escapeHTML( $configuration['guidomainroot'] ) );
 	if ( !isset( $loadedArguments['useCIDservers'] ) ) {
 		if ( $configuration['useCIDservers'] === true ) {
 			$bodyHTML->assignElement( "useCIDservers1", "checked" );
 		} else $bodyHTML->assignElement( "useCIDservers0", "checked" );
 	}
-	$bodyHTML->assignElement( "cidServers", htmlspecialchars( implode( " ", $configuration['cidServers'] ) ) );
-	$bodyHTML->assignElement( "cidAuthCode", htmlspecialchars( $configuration['cidAuthCode'] ) );
+	$bodyHTML->assignElement( "cidServers", HTMLLoader::escapeHTML( implode( " ", $configuration['cidServers'] ) ) );
+	$bodyHTML->assignElement( "cidAuthCode", HTMLLoader::escapeHTML( $configuration['cidAuthCode'] ) );
 	if ( !isset( $loadedArguments['enableProfiling'] ) ) {
 		if ( $configuration['enableProfiling'] === true ) {
 			$bodyHTML->assignElement( "enableProfiling1", "checked" );
 		} else $bodyHTML->assignElement( "enableProfiling0", "checked" );
 	}
-	$bodyHTML->assignElement( "defaultWiki", htmlspecialchars( $configuration['defaultWiki'] ) );
-	$bodyHTML->assignElement( "availabilityThrottle", htmlspecialchars( $configuration['availabilityThrottle'] ) );
+	$bodyHTML->assignElement( "defaultWiki", HTMLLoader::escapeHTML( $configuration['defaultWiki'] ) );
+	$bodyHTML->assignElement( "availabilityThrottle", HTMLLoader::escapeHTML( $configuration['availabilityThrottle'] ) );
 	//One checkbox per wiki farm, named after the OAuth key set its wikis use.
 	$autoArchivedFarms = $loadedArguments['autoArchivedFarms'] ?? ( $configuration['autoArchivedFarms'] ?? [] );
 	if ( !is_array( $autoArchivedFarms ) ) $autoArchivedFarms = [];
 	$htmlText = "";
 	foreach ( $oauthKeys as $name => $set ) {
 		$htmlText .= "<label class=\"checkbox-inline\">
-						<input type=\"checkbox\" name=\"autoArchivedFarms[]\" value=\"" . htmlspecialchars( $name ) . "\"" .
-		             ( in_array( $name, $autoArchivedFarms, true ) ? " checked" : "" ) . ">" . htmlspecialchars( $name ) . "
+						<input type=\"checkbox\" name=\"autoArchivedFarms[]\" value=\"" . HTMLLoader::escapeHTML( $name ) . "\"" .
+		             ( in_array( $name, $autoArchivedFarms, true ) ? " checked" : "" ) . ">" . HTMLLoader::escapeHTML( $name ) . "
 					</label>\n";
 	}
 	$bodyHTML->assignElement( "autoArchivedFarmsoptions", $htmlText );
@@ -4029,7 +4046,7 @@ function loadSetup2() {
 	);
 	if ( $loadedArguments['setupwiki'] != 1 ) {
 		$bodyHTML->assignElement( "wikiName",
-			htmlspecialchars( $loadedArguments['setupwiki'] )
+			HTMLLoader::escapeHTML( $loadedArguments['setupwiki'] )
 		);
 	}
 	if ( !empty( $configuration ) ) {
@@ -4054,41 +4071,41 @@ function loadSetup2() {
 	} else $bodyHTML->assignElement( "apiCalldisplay", "block" );
 	if ( isset( $loadedArguments['wikiName'] ) ) {
 		$bodyHTML->assignElement( "wikiName",
-			htmlspecialchars( $loadedArguments['wikiName']
+			HTMLLoader::escapeHTML( $loadedArguments['wikiName']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['i18nsource'] ) ) {
 		$bodyHTML->assignElement( "i18nsource",
-			htmlspecialchars( $loadedArguments['i18nsource']
+			HTMLLoader::escapeHTML( $loadedArguments['i18nsource']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['i18nsourcename'] ) ) {
 		$bodyHTML->assignElement( "i18nsourcename",
-			htmlspecialchars( $loadedArguments['i18nsourcename']
+			HTMLLoader::escapeHTML( $loadedArguments['i18nsourcename']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['language'] ) ) {
 		$bodyHTML->assignElement( "language",
-			htmlspecialchars( $loadedArguments['language']
+			HTMLLoader::escapeHTML( $loadedArguments['language']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['rooturl'] ) ) {
 		$bodyHTML->assignElement( "rooturl",
-			htmlspecialchars( $loadedArguments['rooturl'] )
+			HTMLLoader::escapeHTML( $loadedArguments['rooturl'] )
 		);
 	}
 	if ( isset( $loadedArguments['apiurl'] ) ) {
 		$bodyHTML->assignElement( "apiurl",
-			htmlspecialchars( $loadedArguments['apiurl'] )
+			HTMLLoader::escapeHTML( $loadedArguments['apiurl'] )
 		);
 	}
 	if ( isset( $loadedArguments['oauthurl'] ) ) {
 		$bodyHTML->assignElement( "oauthurl",
-			htmlspecialchars( $loadedArguments['oauthurl']
+			HTMLLoader::escapeHTML( $loadedArguments['oauthurl']
 			)
 		);
 	}
@@ -4104,7 +4121,7 @@ function loadSetup2() {
 	}
 	if ( isset( $loadedArguments['apiCall'] ) ) {
 		$bodyHTML->assignElement( "apiCall",
-			htmlspecialchars( $loadedArguments['apiCall'] )
+			HTMLLoader::escapeHTML( $loadedArguments['apiCall'] )
 		);
 	}
 	if ( isset( $loadedArguments['usekeys'] ) ) {
@@ -4114,12 +4131,12 @@ function loadSetup2() {
 		$bodyHTML->assignElement( "usewikidb{$loadedArguments['usewikidb']}", "checked" );
 	}
 	if ( !empty( $configuration ) ) {
-		$bodyHTML->assignElement( "i18nsource", htmlspecialchars( $configuration['i18nsource'] ) );
-		$bodyHTML->assignElement( "i18nsourcename", htmlspecialchars( $configuration['i18nsourcename'] ) );
-		$bodyHTML->assignElement( "language", htmlspecialchars( $configuration['language'] ) );
-		$bodyHTML->assignElement( "rooturl", htmlspecialchars( $configuration['rooturl'] ) );
-		$bodyHTML->assignElement( "apiurl", htmlspecialchars( $configuration['apiurl'] ) );
-		$bodyHTML->assignElement( "oauthurl", htmlspecialchars( $configuration['oauthurl'] ) );
+		$bodyHTML->assignElement( "i18nsource", HTMLLoader::escapeHTML( $configuration['i18nsource'] ) );
+		$bodyHTML->assignElement( "i18nsourcename", HTMLLoader::escapeHTML( $configuration['i18nsourcename'] ) );
+		$bodyHTML->assignElement( "language", HTMLLoader::escapeHTML( $configuration['language'] ) );
+		$bodyHTML->assignElement( "rooturl", HTMLLoader::escapeHTML( $configuration['rooturl'] ) );
+		$bodyHTML->assignElement( "apiurl", HTMLLoader::escapeHTML( $configuration['apiurl'] ) );
+		$bodyHTML->assignElement( "oauthurl", HTMLLoader::escapeHTML( $configuration['oauthurl'] ) );
 		if ( !isset( $loadedArguments['runpage'] ) ) {
 			if ( $configuration['runpage'] === true ) {
 				$bodyHTML->assignElement( "runpage1", "checked" );
@@ -4135,7 +4152,7 @@ function loadSetup2() {
 				$bodyHTML->assignElement( "botqueue1", "checked" );
 			} else $bodyHTML->assignElement( "botqueue0", "checked" );
 		}
-		$bodyHTML->assignElement( "apiCall", htmlspecialchars( $configuration['apiCall'] ) );
+		$bodyHTML->assignElement( "apiCall", HTMLLoader::escapeHTML( $configuration['apiCall'] ) );
 		if ( !isset( $loadedArguments['usekeys'] ) ) {
 			$bodyHTML->assignElement( "usekeys{$configuration['usekeys']}", "checked" );
 		}
@@ -4191,9 +4208,9 @@ function loadConfigWiki( $fromSystem = false ) {
 					<input class=\"form-control\" id=\"$name\" name=\"$name\" placeholder=\"{{{archive_tagsplaceholder}}}\"
 					       value=\"";
 		if ( isset( $loadedArguments[$name] ) ) {
-			$archiveHTML .= htmlspecialchars( $loadedArguments[$name] );
+			$archiveHTML .= HTMLLoader::escapeHTML( $loadedArguments[$name] );
 		} elseif ( isset( $configuration["darchive_$internalName"] ) ) {
-			$archiveHTML .= htmlspecialchars( implode( ", ",
+			$archiveHTML .= HTMLLoader::escapeHTML( implode( ", ",
 					$configuration["darchive_$internalName"]
 				)
 			);
@@ -4287,86 +4304,86 @@ function loadConfigWiki( $fromSystem = false ) {
 	}
 	if ( isset( $loadedArguments['rate_limit'] ) ) {
 		$bodyHTML->assignElement( "rate_limit",
-			htmlspecialchars(
+			HTMLLoader::escapeHTML(
 				$loadedArguments['rate_limit']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['talk_message_header'] ) ) {
 		$bodyHTML->assignElement( "talk_message_header",
-			htmlspecialchars( $loadedArguments['talk_message_header']
+			HTMLLoader::escapeHTML( $loadedArguments['talk_message_header']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['talk_message'] ) ) {
 		$bodyHTML->assignElement( "talk_message",
-			htmlspecialchars( $loadedArguments['talk_message']
+			HTMLLoader::escapeHTML( $loadedArguments['talk_message']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['talk_message_header_talk_only'] ) ) {
 		$bodyHTML->assignElement( "talk_message_header_talk_only",
-			htmlspecialchars( $loadedArguments['talk_message_header_talk_only']
+			HTMLLoader::escapeHTML( $loadedArguments['talk_message_header_talk_only']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['talk_message_talk_only'] ) ) {
 		$bodyHTML->assignElement( "talk_message_talk_only",
-			htmlspecialchars( $loadedArguments['talk_message_talk_only']
+			HTMLLoader::escapeHTML( $loadedArguments['talk_message_talk_only']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['talk_error_message_header'] ) ) {
 		$bodyHTML->assignElement( "talk_error_message_header",
-			htmlspecialchars( $loadedArguments['talk_error_message_header']
+			HTMLLoader::escapeHTML( $loadedArguments['talk_error_message_header']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['talk_error_message'] ) ) {
 		$bodyHTML->assignElement( "talk_error_message",
-			htmlspecialchars( $loadedArguments['talk_error_message']
+			HTMLLoader::escapeHTML( $loadedArguments['talk_error_message']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['ignore_tags'] ) ) {
 		$bodyHTML->assignElement( "ignore_tags",
-			htmlspecialchars( $loadedArguments['ignore_tags']
+			HTMLLoader::escapeHTML( $loadedArguments['ignore_tags']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['talk_only_tags'] ) ) {
 		$bodyHTML->assignElement( "talk_only_tags",
-			htmlspecialchars( $loadedArguments['talk_only_tags']
+			HTMLLoader::escapeHTML( $loadedArguments['talk_only_tags']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['no_talk_tags'] ) ) {
 		$bodyHTML->assignElement( "no_talk_tags",
-			htmlspecialchars( $loadedArguments['no_talk_tags']
+			HTMLLoader::escapeHTML( $loadedArguments['no_talk_tags']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['paywall_tags'] ) ) {
 		$bodyHTML->assignElement( "paywall_tags",
-			htmlspecialchars( $loadedArguments['paywall_tags']
+			HTMLLoader::escapeHTML( $loadedArguments['paywall_tags']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['deadlink_tags'] ) ) {
 		$bodyHTML->assignElement( "deadlink_tags",
-			htmlspecialchars( $loadedArguments['deadlink_tags']
+			HTMLLoader::escapeHTML( $loadedArguments['deadlink_tags']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['inlang_tags'] ) ) {
 		$bodyHTML->assignElement( "inlang_tags",
-			htmlspecialchars( $loadedArguments['inlang_tags']
+			HTMLLoader::escapeHTML( $loadedArguments['inlang_tags']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['ref_tags'] ) ) {
 		$bodyHTML->assignElement( "ref_tags",
-			htmlspecialchars( $loadedArguments['ref_tags']
+			HTMLLoader::escapeHTML( $loadedArguments['ref_tags']
 			)
 		);
 	}
@@ -4399,77 +4416,77 @@ function loadConfigWiki( $fromSystem = false ) {
 	}
 	if ( isset( $loadedArguments['mladdarchivetalkonly'] ) ) {
 		$bodyHTML->assignElement( "mladdarchivetalkonly",
-			htmlspecialchars( $loadedArguments['mladdarchivetalkonly']
+			HTMLLoader::escapeHTML( $loadedArguments['mladdarchivetalkonly']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['mltaggedtalkonly'] ) ) {
 		$bodyHTML->assignElement( "mltaggedtalkonly",
-			htmlspecialchars( $loadedArguments['mltaggedtalkonly']
+			HTMLLoader::escapeHTML( $loadedArguments['mltaggedtalkonly']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['mltagremovedtalkonly'] ) ) {
 		$bodyHTML->assignElement( "mltagremovedtalkonly",
-			htmlspecialchars( $loadedArguments['mltagremovedtalkonly']
+			HTMLLoader::escapeHTML( $loadedArguments['mltagremovedtalkonly']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['mladdarchive'] ) ) {
 		$bodyHTML->assignElement( "mladdarchive",
-			htmlspecialchars( $loadedArguments['mladdarchive']
+			HTMLLoader::escapeHTML( $loadedArguments['mladdarchive']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['mlmodifyarchive'] ) ) {
 		$bodyHTML->assignElement( "mlmodifyarchive",
-			htmlspecialchars( $loadedArguments['mlmodifyarchive']
+			HTMLLoader::escapeHTML( $loadedArguments['mlmodifyarchive']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['mlfix'] ) ) {
 		$bodyHTML->assignElement( "mlfix",
-			htmlspecialchars( $loadedArguments['mlfix'] )
+			HTMLLoader::escapeHTML( $loadedArguments['mlfix'] )
 		);
 	}
 	if ( isset( $loadedArguments['mltagged'] ) ) {
 		$bodyHTML->assignElement( "mltagged",
-			htmlspecialchars( $loadedArguments['mltagged']
+			HTMLLoader::escapeHTML( $loadedArguments['mltagged']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['mltagremoved'] ) ) {
 		$bodyHTML->assignElement( "mltagremoved",
-			htmlspecialchars( $loadedArguments['mltagremoved']
+			HTMLLoader::escapeHTML( $loadedArguments['mltagremoved']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['mldefault'] ) ) {
 		$bodyHTML->assignElement( "mldefault",
-			htmlspecialchars( $loadedArguments['mldefault']
+			HTMLLoader::escapeHTML( $loadedArguments['mldefault']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['plerror'] ) ) {
 		$bodyHTML->assignElement( "plerror",
-			htmlspecialchars( $loadedArguments['plerror'] )
+			HTMLLoader::escapeHTML( $loadedArguments['plerror'] )
 		);
 	}
 	if ( isset( $loadedArguments['maineditsummary'] ) ) {
 		$bodyHTML->assignElement( "maineditsummary",
-			htmlspecialchars( $loadedArguments['maineditsummary']
+			HTMLLoader::escapeHTML( $loadedArguments['maineditsummary']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['errortalkeditsummary'] ) ) {
 		$bodyHTML->assignElement( "errortalkeditsummary",
-			htmlspecialchars( $loadedArguments['errortalkeditsummary']
+			HTMLLoader::escapeHTML( $loadedArguments['errortalkeditsummary']
 			)
 		);
 	}
 	if ( isset( $loadedArguments['talkeditsummary'] ) ) {
 		$bodyHTML->assignElement( "talkeditsummary",
-			htmlspecialchars( $loadedArguments['talkeditsummary']
+			HTMLLoader::escapeHTML( $loadedArguments['talkeditsummary']
 			)
 		);
 	}
@@ -4480,7 +4497,7 @@ function loadConfigWiki( $fromSystem = false ) {
 	}
 	if ( isset( $loadedArguments['dateformat'] ) ) {
 		$bodyHTML->assignElement( "dateformat",
-			htmlspecialchars( $loadedArguments['dateformat']
+			HTMLLoader::escapeHTML( $loadedArguments['dateformat']
 			)
 		);
 	}
@@ -4523,50 +4540,50 @@ function loadConfigWiki( $fromSystem = false ) {
 		}
 		if ( isset( $configuration['rate_limit'] ) ) {
 			$bodyHTML->assignElement( 'rate_limit',
-				htmlspecialchars(
+				HTMLLoader::escapeHTML(
 					$configuration['rate_limit']
 				)
 			);
 		}
 		if ( isset( $configuration['talk_message_header'] ) ) {
 			$bodyHTML->assignElement( 'talk_message_header',
-				htmlspecialchars( $configuration['talk_message_header']
+				HTMLLoader::escapeHTML( $configuration['talk_message_header']
 				)
 			);
 		}
 		if ( isset( $configuration['talk_message'] ) ) {
 			$bodyHTML->assignElement( 'talk_message',
-				htmlspecialchars( $configuration['talk_message']
+				HTMLLoader::escapeHTML( $configuration['talk_message']
 				)
 			);
 		}
 		if ( isset( $configuration['talk_message_header_talk_only'] ) ) {
 			$bodyHTML->assignElement( 'talk_message_header_talk_only',
-				htmlspecialchars( $configuration['talk_message_header_talk_only']
+				HTMLLoader::escapeHTML( $configuration['talk_message_header_talk_only']
 				)
 			);
 		}
 		if ( isset( $configuration['talk_message_talk_only'] ) ) {
 			$bodyHTML->assignElement( 'talk_message_talk_only',
-				htmlspecialchars( $configuration['talk_message_talk_only']
+				HTMLLoader::escapeHTML( $configuration['talk_message_talk_only']
 				)
 			);
 		}
 		if ( isset( $configuration['talk_error_message_header'] ) ) {
 			$bodyHTML->assignElement( 'talk_error_message_header',
-				htmlspecialchars( $configuration['talk_error_message_header']
+				HTMLLoader::escapeHTML( $configuration['talk_error_message_header']
 				)
 			);
 		}
 		if ( isset( $configuration['talk_error_message'] ) ) {
 			$bodyHTML->assignElement( 'talk_error_message',
-				htmlspecialchars( $configuration['talk_error_message']
+				HTMLLoader::escapeHTML( $configuration['talk_error_message']
 				)
 			);
 		}
 		if ( isset( $configuration['ignore_tags'] ) ) {
 			$bodyHTML->assignElement( 'ignore_tags',
-				htmlspecialchars( implode( ", ",
+				HTMLLoader::escapeHTML( implode( ", ",
 						$configuration['ignore_tags']
 					)
 				)
@@ -4574,7 +4591,7 @@ function loadConfigWiki( $fromSystem = false ) {
 		}
 		if ( isset( $configuration['talk_only_tags'] ) ) {
 			$bodyHTML->assignElement( 'talk_only_tags',
-				htmlspecialchars( implode( ", ",
+				HTMLLoader::escapeHTML( implode( ", ",
 						$configuration['talk_only_tags']
 					)
 				)
@@ -4582,7 +4599,7 @@ function loadConfigWiki( $fromSystem = false ) {
 		}
 		if ( isset( $configuration['no_talk_tags'] ) ) {
 			$bodyHTML->assignElement( 'no_talk_tags',
-				htmlspecialchars( implode( ", ",
+				HTMLLoader::escapeHTML( implode( ", ",
 						$configuration['no_talk_tags']
 					)
 				)
@@ -4590,7 +4607,7 @@ function loadConfigWiki( $fromSystem = false ) {
 		}
 		if ( isset( $configuration['paywall_tags'] ) ) {
 			$bodyHTML->assignElement( 'paywall_tags',
-				htmlspecialchars( implode( ", ",
+				HTMLLoader::escapeHTML( implode( ", ",
 						$configuration['paywall_tags']
 					)
 				)
@@ -4598,7 +4615,7 @@ function loadConfigWiki( $fromSystem = false ) {
 		}
 		if ( isset( $configuration['deadlink_tags'] ) ) {
 			$bodyHTML->assignElement( 'deadlink_tags',
-				htmlspecialchars( implode( ", ",
+				HTMLLoader::escapeHTML( implode( ", ",
 						$configuration['deadlink_tags']
 					)
 				)
@@ -4606,7 +4623,7 @@ function loadConfigWiki( $fromSystem = false ) {
 		}
 		if ( isset( $configuration['inlang_tags'] ) ) {
 			$bodyHTML->assignElement( 'inlang_tags',
-				htmlspecialchars( implode( ", ",
+				HTMLLoader::escapeHTML( implode( ", ",
 						$configuration['inlang_tags']
 					)
 				)
@@ -4614,7 +4631,7 @@ function loadConfigWiki( $fromSystem = false ) {
 		}
 		if ( isset( $configuration['ref_tags'] ) ) {
 			$bodyHTML->assignElement( 'ref_tags',
-				htmlspecialchars( implode( ", ",
+				HTMLLoader::escapeHTML( implode( ", ",
 						$configuration['ref_tags']
 					)
 				)
@@ -4627,13 +4644,13 @@ function loadConfigWiki( $fromSystem = false ) {
 		}
 		if ( isset( $configuration['dateformat'] ) ) {
 			$bodyHTML->assignElement( "dateformat",
-				htmlspecialchars( $configuration['dateformat']['raw_syntax']
+				HTMLLoader::escapeHTML( $configuration['dateformat']['raw_syntax']
 				)
 			);
 		}
 		if ( isset( $configuration['deadlink_tags_data'] ) ) {
 			$bodyHTML->assignElement( "deadlink_tags_data",
-				htmlspecialchars( str_replace( 'NONAME',
+				HTMLLoader::escapeHTML( str_replace( 'NONAME',
 						trim( $configuration['deadlink_tags'][0], "{}" ),
 						$configuration['deadlink_tags_data']->renderMap()['@default']
 					)
@@ -4644,13 +4661,13 @@ function loadConfigWiki( $fromSystem = false ) {
 				$bodyHTML->assignElement( "deadlink_tags_data_clear", "{{{deadlink_tags_dataclear}}}" );
 			} else {
 				$bodyHTML->assignElement( "deadlink_tags_data_clear",
-					htmlspecialchars( $configuration['deadlink_tags_data']->getString() )
+					HTMLLoader::escapeHTML( $configuration['deadlink_tags_data']->getString() )
 				);
 			}
 		}
 		if ( isset( $configuration['notify_domains'] ) ) {
 			$bodyHTML->assignElement( 'notify_domains',
-				htmlspecialchars( implode( ", ",
+				HTMLLoader::escapeHTML( implode( ", ",
 						$configuration['notify_domains']
 					)
 				)
@@ -4675,77 +4692,77 @@ function loadConfigWiki( $fromSystem = false ) {
 		}
 		if ( isset( $configuration['mladdarchivetalkonly'] ) ) {
 			$bodyHTML->assignElement( 'mladdarchivetalkonly',
-				htmlspecialchars( $configuration['mladdarchivetalkonly']
+				HTMLLoader::escapeHTML( $configuration['mladdarchivetalkonly']
 				)
 			);
 		}
 		if ( isset( $configuration['mltaggedtalkonly'] ) ) {
 			$bodyHTML->assignElement( 'mltaggedtalkonly',
-				htmlspecialchars( $configuration['mltaggedtalkonly']
+				HTMLLoader::escapeHTML( $configuration['mltaggedtalkonly']
 				)
 			);
 		}
 		if ( isset( $configuration['mltagremovedtalkonly'] ) ) {
 			$bodyHTML->assignElement( 'mltagremovedtalkonly',
-				htmlspecialchars( $configuration['mltagremovedtalkonly']
+				HTMLLoader::escapeHTML( $configuration['mltagremovedtalkonly']
 				)
 			);
 		}
 		if ( isset( $configuration['mladdarchive'] ) ) {
 			$bodyHTML->assignElement( 'mladdarchive',
-				htmlspecialchars( $configuration['mladdarchive']
+				HTMLLoader::escapeHTML( $configuration['mladdarchive']
 				)
 			);
 		}
 		if ( isset( $configuration['mlmodifyarchive'] ) ) {
 			$bodyHTML->assignElement( 'mlmodifyarchive',
-				htmlspecialchars( $configuration['mlmodifyarchive']
+				HTMLLoader::escapeHTML( $configuration['mlmodifyarchive']
 				)
 			);
 		}
 		if ( isset( $configuration['mlfix'] ) ) {
 			$bodyHTML->assignElement( 'mlfix',
-				htmlspecialchars( $configuration['mlfix'] )
+				HTMLLoader::escapeHTML( $configuration['mlfix'] )
 			);
 		}
 		if ( isset( $configuration['mltagged'] ) ) {
 			$bodyHTML->assignElement( 'mltagged',
-				htmlspecialchars( $configuration['mltagged']
+				HTMLLoader::escapeHTML( $configuration['mltagged']
 				)
 			);
 		}
 		if ( isset( $configuration['mltagremoved'] ) ) {
 			$bodyHTML->assignElement( 'mltagremoved',
-				htmlspecialchars( $configuration['mltagremoved']
+				HTMLLoader::escapeHTML( $configuration['mltagremoved']
 				)
 			);
 		}
 		if ( isset( $configuration['mldefault'] ) ) {
 			$bodyHTML->assignElement( 'mldefault',
-				htmlspecialchars( $configuration['mldefault']
+				HTMLLoader::escapeHTML( $configuration['mldefault']
 				)
 			);
 		}
 		if ( isset( $configuration['plerror'] ) ) {
 			$bodyHTML->assignElement( 'plerror',
-				htmlspecialchars( $configuration['plerror'] )
+				HTMLLoader::escapeHTML( $configuration['plerror'] )
 			);
 		}
 		if ( isset( $configuration['maineditsummary'] ) ) {
 			$bodyHTML->assignElement( 'maineditsummary',
-				htmlspecialchars( $configuration['maineditsummary']
+				HTMLLoader::escapeHTML( $configuration['maineditsummary']
 				)
 			);
 		}
 		if ( isset( $configuration['errortalkeditsummary'] ) ) {
 			$bodyHTML->assignElement( 'errortalkeditsummary',
-				htmlspecialchars( $configuration['errortalkeditsummary']
+				HTMLLoader::escapeHTML( $configuration['errortalkeditsummary']
 				)
 			);
 		}
 		if ( isset( $configuration['talkeditsummary'] ) ) {
 			$bodyHTML->assignElement( 'talkeditsummary',
-				htmlspecialchars( $configuration['talkeditsummary']
+				HTMLLoader::escapeHTML( $configuration['talkeditsummary']
 				)
 			);
 		}
@@ -4802,8 +4819,8 @@ function loadRunPages( &$jsonOut = false ) {
 					$tableHTML .= "<tr class='success'>";
 					$tableHTML .= "<td><b>{{{" . $data['i18nsourcename'] . $wiki . "name}}}</b></td>";
 					if ( isset( $lastEntry ) ) {
-						$tableHTML .= "<td>{{{enabledby}}}: " . htmlspecialchars( $enablingUser ) . "</td>";
-						$tableHTML .= "<td>" . htmlspecialchars( $reason ) . "</td>";
+						$tableHTML .= "<td>{{{enabledby}}}: " . HTMLLoader::escapeHTML( $enablingUser ) . "</td>";
+						$tableHTML .= "<td>" . HTMLLoader::escapeHTML( $reason ) . "</td>";
 						$tableHTML .= "<td>$timestamp</td>";
 						if ( $jsonOut !== false ) {
 							$jsonOut['runpages'][$data['i18nsourcename']][$wiki]['lastEntry']['user'] = $enablingUser;
@@ -4834,8 +4851,8 @@ function loadRunPages( &$jsonOut = false ) {
 					$tableHTML .= "<tr class='danger'>";
 					$tableHTML .= "<td><b>{{{" . $data['i18nsourcename'] . $wiki . "name}}}</b></td>";
 					if ( isset( $lastEntry ) ) {
-						$tableHTML .= "<td>{{{disabledby}}}: " . htmlspecialchars( $disablingUser ) . "</td>";
-						$tableHTML .= "<td>" . htmlspecialchars( $reason ) . "</td>";
+						$tableHTML .= "<td>{{{disabledby}}}: " . HTMLLoader::escapeHTML( $disablingUser ) . "</td>";
+						$tableHTML .= "<td>" . HTMLLoader::escapeHTML( $reason ) . "</td>";
 						$tableHTML .= "<td>$timestamp</td>";
 						if ( $jsonOut !== false ) {
 							$jsonOut['runpages'][$data['i18nsourcename']][$wiki]['lastEntry']['user'] = $disablingUser;
@@ -4916,10 +4933,10 @@ function loadCiteRulesPage() {
 		if ( !isset( $templateDefinitions[$template] ) ) continue;
 		if ( !$templateDefinitions[$template]->isDisabled() || $templateDefinitions[$template]->isDisabledByUser() ) {
 			$textFields .= "<li>
-					<label class=\"control-label\" for=\"" . htmlspecialchars( $htmlTemplate ) . "\"><b>" .
-				htmlspecialchars( $template ) . ": </b></label>
-					<input class=\"form-control\" id=\"" . htmlspecialchars( $htmlTemplate ) . "\" name=\"" .
-				htmlspecialchars( $htmlTemplate ) . "\" placeholder=\"{{{citetemplatedefinitionsplaceholder}}}\"
+					<label class=\"control-label\" for=\"" . HTMLLoader::escapeHTML( $htmlTemplate ) . "\"><b>" .
+				HTMLLoader::escapeHTML( $template ) . ": </b></label>
+					<input class=\"form-control\" id=\"" . HTMLLoader::escapeHTML( $htmlTemplate ) . "\" name=\"" .
+				HTMLLoader::escapeHTML( $htmlTemplate ) . "\" placeholder=\"{{{citetemplatedefinitionsplaceholder}}}\"
 					       value=\"" . $templateDefinitions[$template]->getString() . "\">
 				</li>\n";
 		}
@@ -4947,7 +4964,7 @@ function loadCiteRulesPage() {
 				$bodyHTML->assignElement( "citeedittitle", "{{{citetemplates}}}" );
 				if ( !empty( $templates ) ) {
 					$bodyHTML->assignElement( "cite_list",
-						htmlspecialchars( implode( "\n", $templates ) )
+						HTMLLoader::escapeHTML( implode( "\n", $templates ) )
 					);
 				}
 				break;
@@ -4967,9 +4984,9 @@ function loadCiteRulesPage() {
 				$bodyHTML->assignElement( "form3display", "block" );
 				$bodyHTML->assignElement( "formvalue", "3" );
 				$bodyHTML->assignElement( "citeeditorvisibility", "block" );
-				$bodyHTML->assignElement( "defaultCite", htmlspecialchars( CiteMap::getDefaultTemplate() ) );
-				$bodyHTML->assignElement( "defaultMap", htmlspecialchars( CiteMap::getGlobalString() ) );
-				$bodyHTML->assignElement( "defaultArchiveTitle", htmlspecialchars( CiteMap::getDefaultTitle() ) );
+				$bodyHTML->assignElement( "defaultCite", HTMLLoader::escapeHTML( CiteMap::getDefaultTemplate() ) );
+				$bodyHTML->assignElement( "defaultMap", HTMLLoader::escapeHTML( CiteMap::getGlobalString() ) );
+				$bodyHTML->assignElement( "defaultArchiveTitle", HTMLLoader::escapeHTML( CiteMap::getDefaultTitle() ) );
 				break;
 			default:
 				$bodyHTML->assignElement( "form1display", "none" );
