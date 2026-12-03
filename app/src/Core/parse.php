@@ -3858,6 +3858,15 @@ class Parser {
 		$errors = $this->deadCheck->getErrors();
 		$details = $this->deadCheck->getRequestDetails();
 		//$snapshots  = $this->deadCheck->getRequestSnapshots();
+		//A rate-limited request (HTTP 429) says nothing about whether the page exists.  Count it as inconclusive, so the
+		//stored state stays as it is and the link gets checked again next time.
+		foreach( $toCheck as $url ) {
+			if( isset( $results[$url] ) && $results[$url] === true &&
+			    ( ( isset( $details[$url]['http_code'] ) && $details[$url]['http_code'] == 429 ) ||
+			      ( isset( $errors[$url] ) && $errors[$url] == "RESPONSE CODE: 429" ) ) ) {
+				$results[$url] = null;
+			}
+		}
 		$externalIP = file_get_contents( "http://ipecho.net/plain" );
 		$hostName = gethostname();
 
@@ -3894,7 +3903,8 @@ class Parser {
 
 		$logged = [];
 		foreach( $this->commObject->db->dbValues as $dbValue ) {
-			if( isset( $results[$dbValue['url']] ) ) {
+			//Inconclusive (null) results get logged too.
+			if( isset( $dbValue['url'] ) && array_key_exists( $dbValue['url'], $results ) ) {
 				if( !empty( $errors[$dbValue['url']] ) ) {
 					$error = $errors[$dbValue['url']];
 				} else $error = null;
@@ -3903,7 +3913,7 @@ class Parser {
 					$logged[] = $dbValue['url_id'];
 					$this->commObject->db->logScanResults( $dbValue['url_id'],
 					                                       $results[$dbValue['url']], $externalIP, $hostName,
-					                                       $details[$dbValue['url']]['http_code'],
+					                                       $details[$dbValue['url']]['http_code'] ?? null,
 					                                       $details[$dbValue['url']], $error
 					);
 				}
