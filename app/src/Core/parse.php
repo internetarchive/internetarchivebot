@@ -3977,6 +3977,13 @@ class Parser {
 					    array_search( $code[0], [ 401, 402, 403, 412, 428, 440, 449 ] ) !== false ) {
 						$this->commObject->db->dbValues[$tid]['live_state'] = 5;
 					}
+					//Some sites answer logged-out visitors with a plain 404 for pages that need an account, so a 404 on a link whose
+					//citation says it needs registration or a subscription marks it as paywalled too.  Only the citation counts here,
+					//not the domain flag, so a real 404 elsewhere on a paywalled domain still counts toward dead.
+					if( $link['is_dead'] === true && isset( $link['tagged_paywall'] ) && $link['tagged_paywall'] === true &&
+					    preg_match( '/4\d\d/i', $errors[$link['url']] ?? '', $code ) && $code[0] == 404 ) {
+						$this->commObject->db->dbValues[$tid]['live_state'] = 5;
+					}
 				}
 				if( isset( $this->commObject->db->dbValues[$tid]['live_state'] ) ) {
 					if( in_array( $this->commObject->db->dbValues[$tid]['live_state'], [ 3, 7 ] ) ) {
