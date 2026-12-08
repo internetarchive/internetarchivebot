@@ -7,7 +7,7 @@
  * still allowed, so comment text can be indented.
  */
 
-namespace IABot\Sniffs;
+namespace IABot\Sniffs\Commenting;
 
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;

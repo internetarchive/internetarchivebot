@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  lint:
-    name: PHP lint and Wikimedia coding conventions
+  syntax:
+    name: PHP syntax check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,11 +19,29 @@ jobs:
         with:
           # Matches config.platform.php in composer.json
           php-version: '7.4'
+          coverage: none
+
+      - name: Check syntax of every PHP file
+        run: >-
+          find . -name '*.php' -not -path './vendor/*' -not -path './tools/lint/vendor/*' -print0
+          | xargs -0 -n 1 -P 4 php -l -d display_errors=1 > /dev/null
+
+  phpcs:
+    name: Wikimedia coding conventions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          # The lint tools in tools/lint need PHP 8.1 or newer.
+          # They only read the code; the bot itself still targets PHP 7.4.
+          php-version: '8.1'
           tools: composer:v2
           coverage: none
 
-      - name: Install dependencies
-        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Install lint tools
+        run: composer --working-dir=tools/lint install --no-interaction --no-progress --prefer-dist
 
-      - name: Run linters
-        run: composer test
+      - name: Check formatting
+        run: composer --working-dir=tools/lint phpcs

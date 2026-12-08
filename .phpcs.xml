@@ -5,9 +5,14 @@
 		https://www.mediawiki.org/wiki/Manual:Coding_conventions/PHP
 
 		Only layout and whitespace rules are enforced. Rules about documentation,
-		naming and coding practices are left out. Run "composer fix" to reformat.
+		naming and coding practices are left out.
+
+		The tools live in tools/lint, apart from the bot's own dependencies:
+		  composer --working-dir=tools/lint install
+		  composer --working-dir=tools/lint test   (syntax and formatting check)
+		  composer --working-dir=tools/lint fix    (reformat)
 	</description>
-	<rule ref="./vendor/mediawiki/mediawiki-codesniffer/MediaWiki">
+	<rule ref="MediaWiki">
 		<!-- Documentation, naming and coding-practice rules: not formatting -->
 		<exclude name="MediaWiki.Commenting" />
 		<exclude name="MediaWiki.NamingConventions" />
@@ -42,11 +47,12 @@
 		<exclude name="MediaWiki.WhiteSpace.SpaceBeforeSingleLineComment.NewLineComment" />
 	</rule>
 	<!-- Also check the second and later lines of "//" comment blocks -->
-	<rule ref="./.phpcs/Sniffs/CommentBlockSpacingSniff.php" />
+	<rule ref="./.phpcs/IABot/Sniffs/Commenting/CommentBlockSpacingSniff.php" />
 	<file>.</file>
 	<arg name="extensions" value="php" />
 	<arg name="encoding" value="UTF-8" />
 	<exclude-pattern type="relative">^vendor/*</exclude-pattern>
+	<exclude-pattern type="relative">^tools/lint/vendor/*</exclude-pattern>
 	<!-- Third-party profiler code bundled with the web interface -->
 	<exclude-pattern type="relative">^app/src/html/Includes/xhprof/*</exclude-pattern>
 </ruleset>
