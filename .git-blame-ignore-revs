@@ -1,0 +1,5 @@
+# Formatting-only commits, hidden from git blame.
+# Use with: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Reformat code to pass the formatting check
+a06130061e8355a2e7e2cf06ae6c61f7f6bfd090
