@@ -43,7 +43,7 @@ if ( isset( $_GET['oauth_verifier'] ) && $_GET['oauth_verifier'] && $oauth->getO
 		$url .= "?returnedfrom=oauthcallback";
 	}
 	// Only send users back to this site.  Browsers read backslashes as slashes and skip spaces and control characters,
-	//so a URL with any of them can point to another host even when parse_url() finds none.
+	// so a URL with any of them can point to another host even when parse_url() finds none.
 	$breakdown = parse_url( $url );
 	$safeRedirect = $breakdown !== false && !preg_match( '/[\\\\\x00-\x20\x7F]/', $url );
 	if ( $safeRedirect && isset( $breakdown['scheme'] ) &&

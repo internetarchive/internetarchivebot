@@ -104,7 +104,7 @@ class HTMLLoader {
 	}
 
 	// Escape a value for HTML.  Unlike plain htmlspecialchars(), this also encodes { and }, because finalize() expands
-	//{{{message}}} placeholders anywhere in the page, including inside values that were inserted earlier.
+	// {{{message}}} placeholders anywhere in the page, including inside values that were inserted earlier.
 	public static function escapeHTML( $value, $flags = ENT_QUOTES | ENT_SUBSTITUTE, $encoding = 'UTF-8' ) {
 		return str_replace( [ '{', '}' ], [ '&#123;', '&#125;' ],
 		                    htmlspecialchars( (string)$value, $flags | ENT_QUOTES, $encoding )
@@ -118,7 +118,7 @@ class HTMLLoader {
 	}
 
 	// Escape a URL for an href attribute.  Anything with a scheme other than http, https or ftp, such as javascript:,
-	//is replaced with '#', so clicking the link can't run code.
+	// is replaced with '#', so clicking the link can't run code.
 	public static function escapeURLAttribute( $url ) {
 		$url = (string)$url;
 		// Browsers ignore control characters and spaces in a scheme, so drop them before checking it.
@@ -372,7 +372,7 @@ class HTMLLoader {
 			$url = API;
 			$ch = curl_init();
 			// curl_setopt( $ch, CURLOPT_COOKIEFILE, COOKIE );
-			//curl_setopt( $ch, CURLOPT_COOKIEJAR, COOKIE );
+			// curl_setopt( $ch, CURLOPT_COOKIEJAR, COOKIE );
 			curl_setopt( $ch, CURLOPT_USERAGENT, USERAGENT );
 			curl_setopt( $ch, CURLOPT_MAXCONNECTS, 100 );
 			curl_setopt( $ch, CURLOPT_MAXREDIRS, 10 );
@@ -476,7 +476,7 @@ class HTMLLoader {
 
 				$ch = curl_init();
 				// curl_setopt( $ch, CURLOPT_COOKIEFILE, COOKIE );
-				//curl_setopt( $ch, CURLOPT_COOKIEJAR, COOKIE );
+				// curl_setopt( $ch, CURLOPT_COOKIEJAR, COOKIE );
 				curl_setopt( $ch, CURLOPT_USERAGENT, USERAGENT );
 				curl_setopt( $ch, CURLOPT_MAXCONNECTS, 100 );
 				curl_setopt( $ch, CURLOPT_MAXREDIRS, 10 );

@@ -2148,7 +2148,7 @@ function loadURLInterface() {
 						$post['pageids'] = implode( "|", $batch );
 						$ch = curl_init();
 						// curl_setopt( $ch, CURLOPT_COOKIEFILE, COOKIE );
-						//curl_setopt( $ch, CURLOPT_COOKIEJAR, COOKIE );
+						// curl_setopt( $ch, CURLOPT_COOKIEJAR, COOKIE );
 						curl_setopt( $ch, CURLOPT_USERAGENT, USERAGENT );
 						curl_setopt( $ch, CURLOPT_MAXCONNECTS, 100 );
 						curl_setopt( $ch, CURLOPT_MAXREDIRS, 10 );
@@ -2524,7 +2524,7 @@ function loadDomainInterface() {
 								$post['pageids'] = implode( "|", $batch );
 								$ch = curl_init();
 								// curl_setopt( $ch, CURLOPT_COOKIEFILE, COOKIE );
-								//curl_setopt( $ch, CURLOPT_COOKIEJAR, COOKIE );
+								// curl_setopt( $ch, CURLOPT_COOKIEJAR, COOKIE );
 								curl_setopt( $ch, CURLOPT_USERAGENT, USERAGENT );
 								curl_setopt( $ch, CURLOPT_MAXCONNECTS, 100 );
 								curl_setopt( $ch, CURLOPT_MAXREDIRS, 10 );
@@ -2590,7 +2590,7 @@ function loadDomainInterface() {
 			}
 			$bodyHTML->assignElement( "targetdomains", $domainList );
 			// $bodyHTML->assignElement( "affectedurls", $urlList );
-			//$bodyHTML->assignElement( "foundonarticles", $pageList );
+			// $bodyHTML->assignElement( "foundonarticles", $pageList );
 			$selector = "<select id=\"livestateselect\" name=\"livestateselect\" class=\"form-control\">\n";
 			$selector .= "{{{{unknownselector}}}}\n";
 			$selector .= "{{{{mixedselector}}}}\n";
@@ -4176,7 +4176,7 @@ function loadConfigWiki( $fromSystem = false ) {
 	}
 	$bodyHTML = new HTMLLoader( "wikiconfig", $userObject->getLanguage() );
 	// On farms that already save new links to the Wayback Machine, submitting live links stays off.
-	//Assigned first, since the first assignment of an element is the one that sticks.
+	// Assigned first, since the first assignment of an element is the one that sticks.
 	if ( defined( 'FARMAUTOARCHIVES' ) && FARMAUTOARCHIVES ) {
 		$bodyHTML->assignElement( "archive_alive0", "checked disabled" );
 		$bodyHTML->assignElement( "archive_alive1", "disabled" );

@@ -142,7 +142,7 @@ if ( empty( $configuration1 ) ) {
 }
 
 // Anyone who reaches the installer first could point the interface at their own OAuth and API endpoints, so it needs
-//the setup token from the config file.
+// the setup token from the config file.
 if ( empty( $setupToken ) || !isset( $_GET['token'] ) || !hash_equals( (string)$setupToken, (string)$_GET['token'] ) ) {
 	header( "HTTP/2 403 Forbidden", true, 403 );
 	die( "Setup is locked.  Set \$setupToken in deadlink.config.local.inc.php and open setup.php?token=<that value>." );
