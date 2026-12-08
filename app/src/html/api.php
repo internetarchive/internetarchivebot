@@ -137,7 +137,7 @@ if( !empty( $loadedArguments['action'] ) ) {
 			loadJobViewer( $jsonOut );
 			break;
 		case "logout":
-			$oauthObject->logout();
+			if( validateToken( $jsonOut ) ) $oauthObject->logout();
 			break;
 		case "invokebot":
 			invokeBot( $jsonOut );

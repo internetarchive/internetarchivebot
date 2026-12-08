@@ -1,4 +1,9 @@
 <?php
+//This worker runs with the bot's own keys.  It must never run from a web request.
+if( PHP_SAPI !== 'cli' ) {
+	http_response_code( 404 );
+	exit( 1 );
+}
 set_include_path( get_include_path() . PATH_SEPARATOR . dirname( __FILE__ ) . DIRECTORY_SEPARATOR );
 date_default_timezone_set( "UTC" );
 ini_set( 'memory_limit', '256M' );
@@ -159,7 +164,7 @@ while( true ) {
 		echo "User data error detected.  Possible DB fault.  Restarting...\n\n";
 		exit( 2 );
 	}
-	$runStats = unserialize( $jobData['run_stats'] );
+	$runStats = unserialize( $jobData['run_stats'], [ 'allowed_classes' => false ] );
 	$progressCount = $jobData['worker_finished'];
 	$progressFinal = $jobData['worker_target'];
 	$runStatus = $jobData['queue_status'];

@@ -126,7 +126,9 @@ class OAuth {
 		global $sessionObject;
 		$sessionObject->start();
 		$this->sessionOpen = true;
-		if( file_exists( 'testSession' ) ) $_SESSION = unserialize( file_get_contents( 'testSession' ) );
+		if( PHP_SAPI === 'cli' && file_exists( 'testSession' ) ) {
+			$_SESSION = unserialize( file_get_contents( 'testSession' ), [ 'allowed_classes' => false ] );
+		}
 	}
 
 	private function getAccessToken() {

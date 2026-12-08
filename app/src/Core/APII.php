@@ -599,26 +599,24 @@ class API {
 			curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPGET, 1 );
 			curl_setopt( self::$globalCurl_handle, CURLOPT_POST, 0 );
 		}
+		//Always set the headers, even when there are none, so the ones from the last request on this shared handle
+		//don't get sent along.
+		$requestHeaders = [];
 		if ( $useOAuth ) {
 			if ( $usePOST ) {
-				curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPHEADER,
-					[ self::generateOAuthHeader( 'POST', $url, $keys ) ]
-				);
+				$requestHeaders = [ self::generateOAuthHeader( 'POST', $url, $keys ) ];
 			} else {
 				if ( isset( $get ) ) {
-					curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPHEADER,
-						[ self::generateOAuthHeader( 'GET', $url . "?$get", $keys ) ]
-					);
+					$requestHeaders = [ self::generateOAuthHeader( 'GET', $url . "?$get", $keys ) ];
 				} else {
-					curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPHEADER,
-						[ self::generateOAuthHeader( 'GET', $url, $keys ) ]
-					);
+					$requestHeaders = [ self::generateOAuthHeader( 'GET', $url, $keys ) ];
 				}
 			}
 		}
 		if ( !empty( $headers ) ) {
-			curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPHEADER, $headers );
+			$requestHeaders = $headers;
 		}
+		curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPHEADER, $requestHeaders );
 		global $curlLastHeaders;
 		$curlLastHeaders = [];
 		$startTime = microtime( true );
@@ -636,8 +634,13 @@ class API {
 		if ( $curlData['http_code'] == 429 ) {
 			if ( $maxAttempts > 0 && (int)$metricsArray['aggregation_fields']['ra'] >= $maxAttempts ) return null;
 			if ( !empty( $curlLastHeaders['retry-after'] ) ) {
-				sleep( $curlLastHeaders['retry-after'][0] );
-			}
+				//Retry-After is either a number of seconds or an HTTP date.  Cap it, so a server can't stall the worker.
+				$retryAfter = $curlLastHeaders['retry-after'][0];
+				if ( is_numeric( $retryAfter ) ) $retryAfter = (int)$retryAfter;
+				elseif ( ( $retryTime = strtotime( $retryAfter ) ) !== false ) $retryAfter = $retryTime - time();
+				else $retryAfter = 1;
+				sleep( max( 1, min( $retryAfter, 600 ) ) );
+			} else sleep( 1 );
 
 			return self::makeHTTPRequest( $url, $query, $usePOST, $useOAuth, $keys, $headers, $metricsArray,
 				$maxAttempts
@@ -700,6 +703,8 @@ class API {
 		curl_setopt( self::$globalCurl_handle, CURLOPT_SSL_VERIFYPEER, true );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_SSL_VERIFYHOST, 2 );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_SAFE_UPLOAD, true );
+		curl_setopt( self::$globalCurl_handle, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS );
+		curl_setopt( self::$globalCurl_handle, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS );
 		@curl_setopt( self::$globalCurl_handle, CURLOPT_DNS_USE_GLOBAL_CACHE, true );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_DNS_CACHE_TIMEOUT, 60 );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1 );
@@ -2450,7 +2455,7 @@ class API {
 	public static function WikiwixExists( $url ) {
 		$queryURL = "http://archive.wikiwix.com/cache/?url=$url&apiresponse=1";
 		if ( ( $exists = DB::accessArchiveCache( $queryURL ) ) !== false ) {
-			return unserialize( $exists );
+			return unserialize( $exists, [ 'allowed_classes' => false ] );
 		}
 		if ( IAVERBOSE ) echo "Making query: $queryURL\n";
 		$metricsArray = [
@@ -3322,7 +3327,7 @@ class API {
 			foreach ( $queuedRequests as $tid => $requestID ) {
 				// Failed requests have no response data, so key by our own tag rather than the stored one.
 				$data = isset( $result[$requestID]['response_data'] ) ?
-					unserialize( $result[$requestID]['response_data'] ) : false;
+					unserialize( $result[$requestID]['response_data'], [ 'allowed_classes' => false ] ) : false;
 				if ( isset( $data['archived_snapshots']['closest'] ) ) {
 					// A snapshot wins over any error.
 					$returnArray['results'][$tid] = $data['archived_snapshots']['closest'];
@@ -3700,6 +3705,26 @@ class API {
 	}
 
 	/**
+	 * Check if a host is the given domain or one of its subdomains.  A plain substring check would also accept
+	 * look-alike hosts, such as freezepage.com.example.org.
+	 *
+	 * @param string $host The host to check
+	 * @param string $domain The domain it should belong to
+	 *
+	 * @access    protected
+	 * @static
+	 * @return bool
+	 */
+	protected static function isHostOf( $host, $domain ) {
+		$host = strtolower( rtrim( (string)$host, '.' ) );
+		$domain = strtolower( $domain );
+		if ( $host === $domain ) return true;
+
+		return strlen( $host ) > strlen( $domain ) &&
+		       substr_compare( $host, ".$domain", -( strlen( $domain ) + 1 ) ) === 0;
+	}
+
+	/**
 	 * Determine if the URL is a common archive, and attempts to resolve to original URL.
 	 *
 	 * @param string $url The URL to test
@@ -3720,47 +3745,49 @@ class API {
 		$checkIfDead = new CheckIfDead();
 		$parts = $checkIfDead->parseURL( $url );
 		if ( empty( $parts['host'] ) ) return false;
-		if ( strpos( $parts['host'], "europarchive.org" ) !== false ||
-			strpos( $parts['host'], "internetmemory.org" ) !== false ) {
+		//Archives are only ever fetched over HTTP(S).
+		if ( !empty( $parts['scheme'] ) && !in_array( strtolower( $parts['scheme'] ), [ 'http', 'https' ], true ) ) return false;
+		if ( self::isHostOf( $parts['host'], "europarchive.org" ) ||
+			self::isHostOf( $parts['host'], "internetmemory.org" ) ) {
 			$resolvedData = self::resolveEuropaURL( $url );
-		} elseif ( strpos( $parts['host'], "webarchive.org.uk" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "webarchive.org.uk" ) ) {
 			$resolvedData = self::resolveUKWebArchiveURL( $url );
-		} elseif ( strpos( $parts['host'], "archive.is" ) !== false ||
-			strpos( $parts['host'], "archive.today" ) !== false ||
-			strpos( $parts['host'], "archive.fo" ) !== false ||
-			strpos( $parts['host'], "archive.li" ) !== false ||
-			strpos( $parts['host'], "archive.vn" ) !== false ||
-			strpos( $parts['host'], "archive.md" ) !== false ||
-			strpos( $parts['host'], "archive.ph" ) !== false
+		} elseif ( self::isHostOf( $parts['host'], "archive.is" ) ||
+			self::isHostOf( $parts['host'], "archive.today" ) ||
+			self::isHostOf( $parts['host'], "archive.fo" ) ||
+			self::isHostOf( $parts['host'], "archive.li" ) ||
+			self::isHostOf( $parts['host'], "archive.vn" ) ||
+			self::isHostOf( $parts['host'], "archive.md" ) ||
+			self::isHostOf( $parts['host'], "archive.ph" )
 		) {
 			$resolvedData = self::resolveArchiveIsURL( $url, $force );
 			$data['iarchive_url'] = $resolvedData['archive_url'];
 			$data['invalid_archive'] = true;
-		} elseif ( strpos( $parts['host'], "mementoweb.org" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "mementoweb.org" ) ) {
 			$resolvedData = self::resolveMementoURL( $url );
 		} elseif ( preg_match( '/^(?:www\.)?megalodon\.jp$/i', $parts['host'] ) ) {
 			$resolvedData = self::resolveMegalodonURL( $url );
-		} elseif ( strpos( $parts['host'], "webcitation.org" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "webcitation.org" ) ) {
 			$resolvedData = self::resolveWebCiteURL( $url, $force );
 			$data['iarchive_url'] = $resolvedData['archive_url'];
 			$data['invalid_archive'] = true;
-		} elseif ( strpos( $parts['host'], "yorku.ca" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "yorku.ca" ) ) {
 			$resolvedData = self::resolveYorkUURL( $url );
-		} elseif ( strpos( $parts['host'], "archive-it.org" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "archive-it.org" ) ) {
 			$resolvedData = self::resolveArchiveItURL( $url );
-		} elseif ( strpos( $parts['host'], "arquivo.pt" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "arquivo.pt" ) ) {
 			$resolvedData = self::resolveArquivoURL( $url );
-		} elseif ( strpos( $parts['host'], "loc.gov" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "loc.gov" ) ) {
 			$resolvedData = self::resolveLocURL( $url );
-		} elseif ( strpos( $parts['host'], "webharvest.gov" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "webharvest.gov" ) ) {
 			$resolvedData = self::resolveWebharvestURL( $url );
-		} elseif ( strpos( $parts['host'], "bibalex.org" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "bibalex.org" ) ) {
 			$resolvedData = self::resolveBibalexURL( $url );
-		} elseif ( strpos( $parts['host'], "collectionscanada" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "collectionscanada.gc.ca" ) || self::isHostOf( $parts['host'], "collectionscanada.ca" ) ) {
 			$resolvedData = self::resolveCollectionsCanadaURL( $url );
-		} elseif ( strpos( $parts['host'], "veebiarhiiv" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "veebiarhiiv.digar.ee" ) ) {
 			$resolvedData = self::resolveVeebiarhiivURL( $url );
-		} elseif ( strpos( $parts['host'], "vefsafn.is" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "vefsafn.is" ) ) {
 			$resolvedData = self::resolveVefsafnURL( $url );
 		} elseif ( in_array( $parts['host'], [ "warp.ndl.go.jp", "warp.da.ndl.go.jp" ], true ) ) {
 			$resolvedData = self::resolveWARPURL( $url );
@@ -3768,49 +3795,49 @@ class API {
 				$data['iarchive_url'] = $url;
 				$data['invalid_archive'] = true;
 			}
-		} elseif ( strpos( $parts['host'], "proni.gov" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "proni.gov.uk" ) ) {
 			$resolvedData = self::resolveProniURL( $url );
-		} elseif ( strpos( $parts['host'], "uni-lj.si" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "uni-lj.si" ) ) {
 			$resolvedData = self::resolveSpletniURL( $url );
-		} elseif ( strpos( $parts['host'], "stanford.edu" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "stanford.edu" ) ) {
 			$resolvedData = self::resolveStanfordURL( $url );
-		} elseif ( strpos( $parts['host'], "nationalarchives.gov.uk" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "nationalarchives.gov.uk" ) ) {
 			$resolvedData = self::resolveNationalArchivesURL( $url );
-		} elseif ( strpos( $parts['host'], "parliament.uk" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "parliament.uk" ) ) {
 			$resolvedData = self::resolveParliamentUKURL( $url );
-		} elseif ( strpos( $parts['host'], "nlb.gov.sg" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "nlb.gov.sg" ) ) {
 			$resolvedData = self::resolveWASURL( $url );
-		} elseif ( strpos( $parts['host'], "perma" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "perma.cc" ) || self::isHostOf( $parts['host'], "perma-archives.org" ) ) {
 			$resolvedData = self::resolvePermaCCURL( $url, $force );
 			if ( isset( $resolvedData['archive_partially_validated'] ) ) {
 				$data['iarchive_url'] = $url;
 				$data['invalid_archive'] = true;
 			}
-		} elseif ( strpos( $parts['host'], "bac-lac.gc.ca" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "bac-lac.gc.ca" ) ) {
 			$resolvedData = self::resolveLACURL( $url );
-		} elseif ( strpos( $parts['host'], "webcache.googleusercontent.com" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "webcache.googleusercontent.com" ) ) {
 			$resolvedData = self::resolveGoogleURL( $url );
 			$data['iarchive_url'] = $resolvedData['archive_url'];
 			$data['invalid_archive'] = true;
-		} elseif ( strpos( $parts['host'], "nla.gov.au" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "nla.gov.au" ) ) {
 			$resolvedData = self::resolveNLAURL( $url );
-		} elseif ( strpos( $parts['host'], "wikiwix.com" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "wikiwix.com" ) ) {
 			$resolvedData = self::resolveWikiwixURL( $url, $force );
-		} elseif ( strpos( $parts['host'], "freezepage" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "freezepage.com" ) ) {
 			$resolvedData = self::resolveFreezepageURL( $url, $force );
-		} elseif ( strpos( $parts['host'], "webrecorder" ) !== false ||
+		} elseif ( self::isHostOf( $parts['host'], "webrecorder.io" ) ||
 			strcasecmp( $parts['host'], "conifer.rhizome.org" ) === 0 ) {
 			$resolvedData = self::resolveWebRecorderURL( $url );
-		} elseif ( strpos( $parts['host'], "webarchive.org.uk" ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], "webarchive.org.uk" ) ) {
 			$resolvedData = self::resolveWebarchiveUKURL( $url );
-		} elseif ( strpos( $parts['host'], 'ghostarchive.org' ) !== false ) {
+		} elseif ( self::isHostOf( $parts['host'], 'ghostarchive.org' ) ) {
 			$resolvedData = self::resolveGhostArchive( $url, $force );
 			if ( isset( $resolvedData['archive_partially_validated'] ) ) {
 				$data['iarchive_url'] = $url;
 				$data['invalid_archive'] = true;
 			}
-		} elseif ( strpos( $parts['host'], "archive.org" ) !== false ||
-			strpos( $parts['host'], "waybackmachine.org" ) !== false
+		} elseif ( self::isHostOf( $parts['host'], "archive.org" ) ||
+			self::isHostOf( $parts['host'], "waybackmachine.org" )
 		) {
 			$resolvedData = self::resolveWaybackURL( $url );
 			if ( isset( $resolvedData['archive_time'] ) && $resolvedData['archive_time'] == "x" ) {
@@ -3932,6 +3959,30 @@ class API {
 	}
 
 	/**
+	 * Check if a URL points to one of archive.today's domains, over HTTP(S).
+	 *
+	 * @param string $url The URL to check
+	 *
+	 * @access    protected
+	 * @static
+	 * @return bool
+	 */
+	protected static function isArchiveTodayURL( $url ) {
+		$checkIfDead = new CheckIfDead();
+		$parts = $checkIfDead->parseURL( $url );
+		if ( empty( $parts['host'] ) ) return false;
+		if ( !empty( $parts['scheme'] ) && !in_array( strtolower( $parts['scheme'] ), [ 'http', 'https' ], true ) ) {
+			return false;
+		}
+		foreach ( [ 'archive.is', 'archive.today', 'archive.fo', 'archive.li', 'archive.vn', 'archive.md', 'archive.ph' ]
+		          as $domain ) {
+			if ( self::isHostOf( $parts['host'], $domain ) ) return true;
+		}
+
+		return false;
+	}
+
+	/**
 	 * Retrieves URL information given an archive.is URL
 	 *
 	 * @access    public
@@ -3947,6 +3998,8 @@ class API {
 	public static function resolveArchiveIsURL( $url, $force ) {
 		$checkIfDead = new CheckIfDead();
 		$returnArray = [];
+		$hops = 0;
+		$startURL = $url;
 		archiveisrestart:
 		if ( preg_match( '/\/\/((?:www\.)?archive.(?:is|today|fo|li|vn|ph|md))\/([0-9.\-\:]*?)\/(\S+)/i', $url, $match
 		) ) {
@@ -3971,6 +4024,8 @@ class API {
 
 			return $returnArray;
 		}
+		//Only ever fetch archive.today pages, and don't follow links forever.
+		if ( ++$hops > 5 || !self::isArchiveTodayURL( $url ) ) goto archiveisgiveup;
 		if ( !$force && ( $newURL = DB::accessArchiveCache( $url ) ) !== false ) {
 			$url = $newURL;
 			$fastResolve = true;
@@ -3998,6 +4053,8 @@ class API {
 			$fastResolve = false;
 			goto archiveisrestart;
 		}
+		archiveisgiveup:
+		if ( !self::isArchiveTodayURL( $url ) ) $url = $startURL;
 		if ( empty( $returnArray ) ) {
 			// Archive provider is not responding to queries
 			if ( preg_match( '/\/\/((?:www\.)?archive.(?:is|today|fo|li|vn|ph|md))/i', $url, $match ) ) {
@@ -4489,7 +4546,7 @@ class API {
 	 */
 	public static function resolveVefsafnURL( $url ) {
 		$returnArray = [];
-		if ( preg_match( '/\/\/(?:www\.)?vefsafn\.is\/(?:is|en)\/(\d{14})(?:[a-z_]+)?\/((?:https?|ftp):\/\/\S+)/i', $url, $match ) ) {
+		if ( preg_match( '/^(?:https?:)?\/\/(?:www\.)?vefsafn\.is\/(?:is|en)\/(\d{14})(?:[a-z_]+)?\/((?:https?|ftp):\/\/\S+)/i', $url, $match ) ) {
 			$date = DateTime::createFromFormat( '!YmdHis', $match[1], new DateTimeZone( 'UTC' ) );
 			$errors = DateTime::getLastErrors();
 			if ( $date === false || ( $errors !== false &&
@@ -5586,14 +5643,14 @@ class API {
 	 */
 	public static function resolveFreezepageURL( $url, $force = false ) {
 		if ( !$force && ( $newURL = DB::accessArchiveCache( $url ) ) !== false ) {
-			$data = unserialize( $newURL );
+			$data = unserialize( $newURL, [ 'allowed_classes' => false ] );
 			$data['fast_resolve'] = true;
 
 			return $data;
 		}
 		$returnArray = [];
 		//Try and decode the information from the URL first
-		if ( preg_match( '/(?:www\.)?freezepage.com\/\S*/i', $url, $match ) ) {
+		if ( preg_match( '/^(?:(?:https?:)?\/\/)?(?:www\.)?freezepage\.com\/\S*/i', $url, $match ) ) {
 			if ( IAVERBOSE ) echo "Making query: $url\n";
 			$metricsArray = [
 				'name' => WIKIFARM,
@@ -5606,7 +5663,7 @@ class API {
 				'aggregation_fields' => [
 				]
 			];
-			$data = self::makeHTTPRequest( $url, [], false, false, [], [], $metricsArray );
+			$data = self::makeHTTPRequest( $url, [], false, false, [], [], $metricsArray, 10 );
 			if ( preg_match( '/\<a.*?\>((?:ftp|http).*?)\<\/a\> as of (.*?) \<a/i', $data, $match ) ) {
 				$returnArray['archive_url'] = $url;
 				$returnArray['url'] = htmlspecialchars_decode( $match[1] );
@@ -6068,10 +6125,19 @@ class API {
 			curl_setopt( self::$globalCurl_handle, CURLOPT_POST, 0 );
 			curl_setopt( self::$globalCurl_handle, CURLOPT_URL, $url );
 			curl_setopt( self::$globalCurl_handle, CURLOPT_FOLLOWLOCATION, 1 );
+			curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPHEADER, [] );
 			if ( IAVERBOSE ) echo "Making query: $url\n";
 			$data = curl_exec( self::$globalCurl_handle );
-			$function = DECODEMETHOD;
-			$data = $function( $data, true );
+			switch ( strtolower( trim( DECODEMETHOD ) ) ) {
+				case 'json_decode':
+					$data = json_decode( $data, true );
+					break;
+				case 'unserialize':
+					$data = unserialize( $data, [ 'allowed_classes' => false ] );
+					break;
+				default:
+					return false;
+			}
 			if ( $data == EXPECTEDRETURN ) {
 				return true;
 			} else return false;

@@ -42,9 +42,20 @@ if( isset( $_GET['oauth_verifier'] ) && $_GET['oauth_verifier'] && $oauth->getOA
 	} else {
 		$url .= "?returnedfrom=oauthcallback";
 	}
+	//Only send users back to this site.  Browsers read backslashes as slashes and skip spaces and control characters,
+	//so a URL with any of them can point to another host even when parse_url() finds none.
 	$breakdown = parse_url( $url );
-	if( !isset( $breakdown['host'] ) || $_SERVER['HTTP_HOST'] == "{$breakdown['host']}" ||
-	    ( isset( $breakdown['port'] ) && $_SERVER['HTTP_HOST'] == "{$breakdown['host']}:{$breakdown['port']}" ) ) {
+	$safeRedirect = $breakdown !== false && !preg_match( '/[\\\\\x00-\x20\x7F]/', $url );
+	if( $safeRedirect && isset( $breakdown['scheme'] ) &&
+	    !in_array( strtolower( $breakdown['scheme'] ), [ 'http', 'https' ], true ) ) {
+		$safeRedirect = false;
+	}
+	if( $safeRedirect && ( isset( $breakdown['scheme'] ) || isset( $breakdown['host'] ) ) ) {
+		$safeRedirect = isset( $breakdown['host'] ) && ( $_SERVER['HTTP_HOST'] == "{$breakdown['host']}" ||
+		                                                 ( isset( $breakdown['port'] ) &&
+		                                                   $_SERVER['HTTP_HOST'] == "{$breakdown['host']}:{$breakdown['port']}" ) );
+	}
+	if( $safeRedirect ) {
 		header( "Location: $url" );
 	} else header( "Location: index.php" );
 	exit( 0 );
@@ -71,7 +82,11 @@ if( isset( $_GET['action'] ) || isset( $_POST['action'] ) ) {
 			} else goto redirector;
 			break;
 		case "logout":
-			$oauth->logout();
+			//Logging out needs the session's CSRF token, so other sites can't log users out.
+			if( isset( $_GET['token'] ) && $oauth->getCSRFToken() !== false &&
+			    hash_equals( (string)$oauth->getCSRFToken(), (string)$_GET['token'] ) ) {
+				$oauth->logout();
+			}
 			goto redirector;
 			break;
 	}
@@ -81,7 +96,8 @@ if( $oauth->getOAuthError() === false ) {
 	echo "Logged on: ";
 	var_dump( $oauth->isLoggedOn() );
 	if( $oauth->isLoggedOn() === true ) {
-		echo "<a href=\"oauthcallback.php?action=logout\">Logout</a><br><br>";
+		echo "<a href=\"oauthcallback.php?action=logout&token=" . urlencode( $oauth->getCSRFToken() ) .
+		     "\">Logout</a><br><br>";
 	} else echo "<a href=\"oauthcallback.php?action=login\">Login</a><br><br>";
 	echo "Blocked: ";
 	var_dump( $oauth->isBlocked() );
@@ -95,8 +111,8 @@ if( $oauth->getOAuthError() === false ) {
 	var_dump( $oauth->getCSRFToken() );
 	echo "OAuth Errors encountered: ";
 	var_dump( $oauth->getOAuthError() );
-	if( isset( $action ) && $action == "displaysessiondata" && isset( $_GET['token'] ) &&
-	    $_GET['token'] == $oauth->getCSRFToken()
+	if( isset( $action ) && $action == "displaysessiondata" && isset( $_GET['token'] ) && is_string( $_GET['token'] ) &&
+	    is_string( $oauth->getCSRFToken() ) && hash_equals( $oauth->getCSRFToken(), $_GET['token'] )
 	) {
 		echo "Session Data: ";
 		if( isset( $_GET['format'] ) ) {

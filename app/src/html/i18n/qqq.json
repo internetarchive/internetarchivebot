@@ -388,6 +388,7 @@
 	"targetdomains": "Section header",
 	"domaindataerror": "Error header",
 	"invaliddomaindata": "An error message in a red alert box",
+	"invalidwikiname": "An error message in a red alert box, shown when a wiki is defined with an invalid name",
 	"domainsearchempty": "An error message in a red alert box",
 	"dberror": "Error header",
 	"wikidbconnectfailed": "An error message in a yellow alert box",

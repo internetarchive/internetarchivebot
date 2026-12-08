@@ -82,7 +82,9 @@ function validateChecksum( &$jsonOut = false ) {
 	if( defined( 'NOCHECKSUM' ) ) return true;
 
 	if( isset( $loadedArguments['checksum'] ) ) {
-		if( $loadedArguments['checksum'] != $oauthObject->getChecksumToken() ) {
+		$checksumToken = $oauthObject->getChecksumToken();
+		if( !is_string( $loadedArguments['checksum'] ) || !is_string( $checksumToken ) ||
+		    !hash_equals( $checksumToken, $loadedArguments['checksum'] ) ) {
 			header( "HTTP/2 409 Conflict", true, 409 );
 			if( $jsonOut === false ) $mainHTML->setMessageBox( "danger", "{{{checksumerrorheader}}}",
 			                                                   "{{{checksumerrormessage}}}"
@@ -131,7 +133,9 @@ function validateNotBlocked( &$jsonOut = false ) {
 function validateToken( &$jsonOut = false ) {
 	global $loadedArguments, $oauthObject, $mainHTML;
 	if( isset( $loadedArguments['token'] ) ) {
-		if( $loadedArguments['token'] != $oauthObject->getCSRFToken() ) {
+		$csrfToken = $oauthObject->getCSRFToken();
+		if( !is_string( $loadedArguments['token'] ) || !is_string( $csrfToken ) ||
+		    !hash_equals( $csrfToken, $loadedArguments['token'] ) ) {
 			header( "HTTP/2 412 Precondition Failed", true, 412 );
 			if( $jsonOut === false ) $mainHTML->setMessageBox( "danger", "{{{tokenerrorheader}}}",
 			                                                   "{{{tokenerrormessage}}}"
@@ -310,7 +314,7 @@ function changeUserPermissions() {
 		} else {
 			$body .= "&mdash;";
 		}
-		$body .= "</ul><br>{{{emailreason}}}: <i>" . htmlspecialchars( $loadedArguments['reason'] ) . "</i>\n";
+		$body .= "</ul><br>{{{emailreason}}}: <i>" . HTMLLoader::escapeHTML( $loadedArguments['reason'] ) . "</i>\n";
 
 		$bodyObject = new HTMLLoader( $body, $userObject2->getLanguage() );
 		$bodyObject->assignAfterElement( "locale",
@@ -379,7 +383,7 @@ function toggleBlockStatus() {
 				if( $userObject2->getEmailBlockStatus() === true && $userObject2->hasEmail() == true ) {
 					$mailObject = new HTMLLoader( "emailmain", $userObject2->getLanguage() );
 					$body = "{{{unblockemail}}}<br>\n";
-					$body .= "{{{emailreason}}}: <i>" . htmlspecialchars( $loadedArguments['reason'] ) . "</i>\n";
+					$body .= "{{{emailreason}}}: <i>" . HTMLLoader::escapeHTML( $loadedArguments['reason'] ) . "</i>\n";
 					$bodyObject = new HTMLLoader( $body, $userObject2->getLanguage() );
 					$bodyObject->assignAfterElement( "locale",
 					                                 "{{{" . $accessibleWikis[WIKIPEDIA]['i18nsourcename'] . WIKIPEDIA .
@@ -422,7 +426,7 @@ function toggleBlockStatus() {
 			if( $userObject2->getEmailBlockStatus() === true && $userObject2->hasEmail() == true ) {
 				$mailObject = new HTMLLoader( "emailmain", $userObject2->getLanguage() );
 				$body = "{{{blockemail}}}<br>\n";
-				$body .= "{{{emailreason}}}: <i>" . htmlspecialchars( $loadedArguments['reason'] ) . "</i>\n";
+				$body .= "{{{emailreason}}}: <i>" . HTMLLoader::escapeHTML( $loadedArguments['reason'] ) . "</i>\n";
 				$bodyObject = new HTMLLoader( $body, $userObject2->getLanguage() );
 				$bodyObject->assignAfterElement( "locale",
 				                                 "{{{" . $accessibleWikis[WIKIPEDIA]['i18nsourcename'] . WIKIPEDIA .
@@ -490,7 +494,7 @@ function toggleFPStatus() {
 					                                 WIKIPEDIA
 					);
 					$bodyObject->assignAfterElement( "actionuser", $userObject->getUsername() );
-					$bodyObject->assignAfterElement( "htmlurl", htmlspecialchars( $result['url'] ) );
+					$bodyObject->assignAfterElement( "htmlurl", HTMLLoader::escapeURLAttribute( $result['url'] ) );
 					$bodyObject->assignAfterElement( "url", $result['url'] );
 					$bodyObject->finalize();
 					$subjectObject = new HTMLLoader( "{{{fpreportsubject}}}", $userObject2->getLanguage() );
@@ -535,7 +539,7 @@ function toggleFPStatus() {
 					                                 WIKIPEDIA
 					);
 					$bodyObject->assignAfterElement( "actionuser", $userObject->getUsername() );
-					$bodyObject->assignAfterElement( "htmlurl", htmlspecialchars( $result['url'] ) );
+					$bodyObject->assignAfterElement( "htmlurl", HTMLLoader::escapeURLAttribute( $result['url'] ) );
 					$bodyObject->assignAfterElement( "url", $result['url'] );
 					$bodyObject->finalize();
 					$subjectObject = new HTMLLoader( "{{{fpreportsubject}}}", $userObject2->getLanguage() );
@@ -673,7 +677,8 @@ function runCheckIfDead() {
 			$mailObject = new HTMLLoader( "emailmain", $userObject2->getLanguage() );
 			$body = "{{{fpfixed}}}:<br><ul>\n";
 			foreach( $urls as $url ) {
-				$body .= "<li><a href=\"$url\">" . htmlspecialchars( $url ) . "</a></li>\n";
+				$body .= "<li><a href=\"" . HTMLLoader::escapeURLAttribute( $url ) . "\">" . HTMLLoader::escapeHTML( $url ) .
+				         "</a></li>\n";
 			}
 			$body .= "</ul>";
 			$mailObject->assignElement( "body", $body );
@@ -760,10 +765,10 @@ function massChangeBQJobs() {
 				$body = "{{{bqemail{$loadedArguments['massaction']}}}}:<br><ul>\n";
 				foreach( $jobs as $job ) {
 					$body .= "<li><a href=\"" . ROOTURL . "index.php?page=viewjob&id=$job\">" .
-					         htmlspecialchars( $job ) . "</a></li>\n";
+					         HTMLLoader::escapeHTML( $job ) . "</a></li>\n";
 				}
 				$body .= "</ul><br>\n";
-				$body .= "{{{emailreason}}}: <i>" . htmlspecialchars( $loadedArguments['reason'] ) . "</i>\n";
+				$body .= "{{{emailreason}}}: <i>" . HTMLLoader::escapeHTML( $loadedArguments['reason'] ) . "</i>\n";
 				$bodyObject = new HTMLLoader( $body, $userObject2->getLanguage() );
 				$bodyObject->assignAfterElement( "locale",
 				                                 "{{{" . $accessibleWikis[$userObject2->getWiki()]['i18nsourcename'] .
@@ -1161,7 +1166,8 @@ function reportFalsePositive( &$jsonOut = false ) {
 			$body = "{{{fpreportedstarter}}}:<br>\n";
 			$body .= "<ul>\n";
 			foreach( $toReport as $report ) {
-				$body .= "<li><a href=\"$report\">" . htmlspecialchars( $report ) . "</a></li>\n";
+				$body .= "<li><a href=\"" . HTMLLoader::escapeURLAttribute( $report ) . "\">" . HTMLLoader::escapeHTML( $report ) .
+				         "</a></li>\n";
 			}
 			$body .= "</ul>";
 			$mailObject->assignElement( "body", $body );
@@ -1197,10 +1203,10 @@ function changePreferences() {
 	if( !isset( $loadedArguments['confirmationhash'] ) && isset( $loadedArguments['email'] ) &&
 	    $loadedArguments['email'] != $userObject->getEmail()
 	) {
-		if( empty( $loadedArguments['email'] ) ||
+		if( empty( $loadedArguments['email'] ) || ( !preg_match( '/[\x00-\x1F\x7F]/', $loadedArguments['email'] ) &&
 		    preg_match( '/^(([^<>()\[\]\.,;:\s@\"]+(\.[^<>()\[\]\.,;:\s@\"]+)*)|(\".+\"))@(([^<>()[\]\.,;:\s@\"]+\.)+[^<>()[\]\.,;:\s@\"]{2,})$/i',
 		                $loadedArguments['email'], $garbage
-		    )
+		    ) )
 		) {
 			$toChange['user_email'] = $dbObject->sanitize( $loadedArguments['email'] );
 			$toChange['user_email_confirm_hash'] =
@@ -1335,7 +1341,7 @@ function changePreferences() {
 			);
 
 			$mainHTML->setMessageBox( "warning", "{{{successheader}}}", "{{{emailconfirmrequired}}}" );
-			$mainHTML->assignAfterElement( "sender", htmlspecialchars( GUIFROM ) );
+			$mainHTML->assignAfterElement( "sender", HTMLLoader::escapeHTML( GUIFROM ) );
 			$userObject->setLastAction( time() );
 
 			return true;
@@ -1963,7 +1969,7 @@ function toggleRunPage() {
 						         $userObject->getUserID() .
 						         "&wiki=" .
 						         WIKIPEDIA . "'>{$userObject->getUsername()}</a><br>\n";
-						$body .= "{{{emailreason}}}: <i>" . htmlspecialchars( $loadedArguments['reason'] ) . "</i>\n";
+						$body .= "{{{emailreason}}}: <i>" . HTMLLoader::escapeHTML( $loadedArguments['reason'] ) . "</i>\n";
 						$bodyObject = new HTMLLoader( $body, $mailLanguage );
 						$bodyObject->finalize();
 						$subjectObject =
@@ -2009,7 +2015,7 @@ function toggleRunPage() {
 						         $userObject->getUserID() .
 						         "&wiki=" .
 						         WIKIPEDIA . "'>{$userObject->getUsername()}</a><br>\n";
-						$body .= "{{{emailreason}}}: <i>" . htmlspecialchars( $loadedArguments['reason'] ) . "</i>\n";
+						$body .= "{{{emailreason}}}: <i>" . HTMLLoader::escapeHTML( $loadedArguments['reason'] ) . "</i>\n";
 						$bodyObject = new HTMLLoader( $body, $mailLanguage );
 						$bodyObject->finalize();
 						$subjectObject =
@@ -2701,6 +2707,12 @@ function changeConfiguration() {
 			'usewikidb' => 'string'
 		];
 		if( !isset( $loadedArguments['wikiName'] ) ) $loadedArguments['wikiName'] = $loadedArguments['wikiNameFrom'];
+		//The wiki name ends up in table names, SQL and a file path, so keep it to plain names like "enwiki".
+		if( !is_string( $loadedArguments['wikiName'] ) || !preg_match( '/\A[A-Za-z0-9_\-]+\z/', $loadedArguments['wikiName'] ) ) {
+			$mainHTML->setMessageBox( "danger", "{{{configerrorheader}}}", "{{{invalidwikiname}}}" );
+
+			return false;
+		}
 		if( empty( $loadedArguments['usewikidb'] ) ) {
 			$typeCast['usewikidb'] = "bool";
 		}

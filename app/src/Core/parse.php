@@ -728,7 +728,8 @@ class Parser {
 					$body = "{{{fpreportedstartermultiple}}}:<br>\n";
 					$body .= "<ul>\n";
 					foreach( $toReport as $report ) {
-						$body .= "<li><a href=\"$report\">" . htmlspecialchars( $report ) . "</a></li>\n";
+						$body .= "<li><a href=\"" . HTMLLoader::escapeURLAttribute( $report ) . "\">" .
+						         HTMLLoader::escapeHTML( $report ) . "</a></li>\n";
 					}
 					$body .= "</ul>";
 					$mailObject->assignElement( "body", $body );

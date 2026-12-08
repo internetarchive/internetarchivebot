@@ -86,7 +86,7 @@ class XHProfRuns_Default implements iXHProfRuns {
 
 	public function get_run( $run_id, $type, &$run_desc ) {
 		$sql =
-			"SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_profiledata WHERE `run_id` = " . mysqli_escape_string( $this->db, $run_id ) .
+			"SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_profiledata WHERE `run_id` = " . (int)$run_id .
 			";";
 
 		if( !( $res = $this->queryDB( $sql ) ) || !( $result = mysqli_fetch_assoc( $res ) ) ) {
@@ -100,7 +100,7 @@ class XHProfRuns_Default implements iXHProfRuns {
 		$type = $result['type'];
 		$run_desc = "Parser::AnalyzePage on $type";
 
-		return unserialize( $contents );
+		return unserialize( $contents, [ 'allowed_classes' => false ] );
 	}
 
 	private function queryDB( $query ) {
@@ -137,7 +137,7 @@ class XHProfRuns_Default implements iXHProfRuns {
 		if( !is_null( $run_id ) ) $sql = "REPLACE INTO " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_profiledata (`type`, `profile_data`) VALUES ('" .
 		                                 mysqli_escape_string( $this->db, $type ) . "', '" .
 		                                 mysqli_escape_string( $this->db, $xhprof_data ) . "') WHERE `run_id` = " .
-		                                 mysqli_escape_string( $this->db, $run_id ) . ";";
+		                                 (int)$run_id . ";";
 		else $sql = "INSERT INTO " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_profiledata (`type`, `profile_data`) VALUES ('" .
 		            mysqli_escape_string( $this->db, $type ) . "', '" .
 		            mysqli_escape_string( $this->db, $xhprof_data ) . "');";

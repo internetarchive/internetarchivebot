@@ -48,10 +48,10 @@ require_once( 'Includes/session.php' );
 $sessionObject = new Session();
 
 $sessionObject->start();
-if( isset( $_GET['wiki'] ) ) {
+if( isset( $_GET['wiki'] ) && is_string( $_GET['wiki'] ) && preg_match( '/\A[A-Za-z0-9_\-]+\z/', $_GET['wiki'] ) ) {
 	$_SESSION['setwiki'] = $_GET['wiki'];
 }
-if( isset( $_GET['lang'] ) ) {
+if( isset( $_GET['lang'] ) && is_string( $_GET['lang'] ) && preg_match( '/\A[A-Za-z0-9_\-]+\z/', $_GET['lang'] ) ) {
 	$_SESSION['setlang'] = $_GET['lang'];
 }
 
@@ -141,6 +141,13 @@ if( empty( $configuration1 ) ) {
 	die( "Sorry, but this is only meant to initially setup the interface.  Configuration values already exist." );
 }
 
+//Anyone who reaches the installer first could point the interface at their own OAuth and API endpoints, so it needs
+//the setup token from the config file.
+if( empty( $setupToken ) || !isset( $_GET['token'] ) || !hash_equals( (string)$setupToken, (string)$_GET['token'] ) ) {
+	header( "HTTP/2 403 Forbidden", true, 403 );
+	die( "Setup is locked.  Set \$setupToken in deadlink.config.local.inc.php and open setup.php?token=<that value>." );
+}
+
 if( isset( $_POST['action'] ) && $_POST['action'] == "submitvalues" ) {
 	if( $_POST['setuptype'] == "setup1" && $toLoad == 1 ) {
 		unset( $_POST['setuptype'], $_POST['action'] );
@@ -210,6 +217,11 @@ if( isset( $_POST['action'] ) && $_POST['action'] == "submitvalues" ) {
 					$_POST[$key] = (float) $_POST[$key];
 					break;
 			}
+		}
+		if( !isset( $_POST['defaultWiki'] ) || !is_string( $_POST['defaultWiki'] ) ||
+		    !preg_match( '/\A[A-Za-z0-9_\-]+\z/', $_POST['defaultWiki'] ) ) {
+			$mainHTML->setMessageBox( "danger", "{{{configerrorheader}}}", "{{{invalidwikiname}}}" );
+			goto finishSetupLoad;
 		}
 		$configuration1 = [];
 		foreach( $_POST as $key => $value ) {
@@ -290,38 +302,38 @@ if( $toLoad == 1 ) {
 		if( $_POST['disableEdits'] == 1 ) $bodyHTML->assignElement( "disableEdits1", "checked" );
 		else $bodyHTML->assignElement( "disableEdits0", "checked" );
 	}
-	if( isset( $_POST['userAgent'] ) ) $bodyHTML->assignElement( "userAgent", $_POST['userAgent'] );
-	if( isset( $_POST['cidUserAgent'] ) ) $bodyHTML->assignElement( "cidUserAgent", $_POST['cidUserAgent'] );
-	if( isset( $_POST['taskname'] ) ) $bodyHTML->assignElement( "taskname", $_POST['taskname'] );
+	if( isset( $_POST['userAgent'] ) ) $bodyHTML->assignElement( "userAgent", HTMLLoader::escapeHTML( $_POST['userAgent'], ENT_QUOTES ) );
+	if( isset( $_POST['cidUserAgent'] ) ) $bodyHTML->assignElement( "cidUserAgent", HTMLLoader::escapeHTML( $_POST['cidUserAgent'], ENT_QUOTES ) );
+	if( isset( $_POST['taskname'] ) ) $bodyHTML->assignElement( "taskname", HTMLLoader::escapeHTML( $_POST['taskname'], ENT_QUOTES ) );
 	if( isset( $_POST['enableAPILogging'] ) ) {
 		if( $_POST['enableAPILogging'] == 1 ) $bodyHTML->assignElement( "enableAPILogging1", "checked" );
 		else $bodyHTML->assignElement( "enableAPILogging0", "checked" );
 	}
-	if( isset( $_POST['expectedValue'] ) ) $bodyHTML->assignElement( "expectedValue", $_POST['expectedValue'] );
-	if( isset( $_POST['decodeFunction'] ) ) $bodyHTML->assignElement( "decodeFunction", $_POST['decodeFunction'] );
+	if( isset( $_POST['expectedValue'] ) ) $bodyHTML->assignElement( "expectedValue", HTMLLoader::escapeHTML( $_POST['expectedValue'], ENT_QUOTES ) );
+	if( isset( $_POST['decodeFunction'] ) ) $bodyHTML->assignElement( "decodeFunction", HTMLLoader::escapeHTML( $_POST['decodeFunction'], ENT_QUOTES ) );
 	if( isset( $_POST['enableMail'] ) ) {
 		if( $_POST['enableMail'] == 1 ) $bodyHTML->assignElement( "enableMail1", "checked" );
 		else $bodyHTML->assignElement( "enableMail0", "checked" );
 	}
-	if( isset( $_POST['to'] ) ) $bodyHTML->assignElement( "to", $_POST['to'] );
-	if( isset( $_POST['from'] ) ) $bodyHTML->assignElement( "from", $_POST['from'] );
-	if( isset( $_POST['guifrom'] ) ) $bodyHTML->assignElement( "guifrom", $_POST['guifrom'] );
-	if( isset( $_POST['guidomainroot'] ) ) $bodyHTML->assignElement( "guidomainroot", $_POST['guidomainroot'] );
+	if( isset( $_POST['to'] ) ) $bodyHTML->assignElement( "to", HTMLLoader::escapeHTML( $_POST['to'], ENT_QUOTES ) );
+	if( isset( $_POST['from'] ) ) $bodyHTML->assignElement( "from", HTMLLoader::escapeHTML( $_POST['from'], ENT_QUOTES ) );
+	if( isset( $_POST['guifrom'] ) ) $bodyHTML->assignElement( "guifrom", HTMLLoader::escapeHTML( $_POST['guifrom'], ENT_QUOTES ) );
+	if( isset( $_POST['guidomainroot'] ) ) $bodyHTML->assignElement( "guidomainroot", HTMLLoader::escapeHTML( $_POST['guidomainroot'], ENT_QUOTES ) );
 	if( isset( $_POST['useCIDservers'] ) ) {
 		if( $_POST['useCIDservers'] == 1 ) {
 			$bodyHTML->assignElement( "useCIDservers1", "checked" );
 		} else $bodyHTML->assignElement( "useCIDservers0", "checked" );
 	}
-	if( isset( $_POST['cidServers'] ) ) $bodyHTML->assignElement( "cidServers", $_POST['cidServers'] );
-	if( isset( $_POST['cidAuthCode'] ) ) $bodyHTML->assignElement( "cidAuthCode", $_POST['cidAuthCode'] );
+	if( isset( $_POST['cidServers'] ) ) $bodyHTML->assignElement( "cidServers", HTMLLoader::escapeHTML( $_POST['cidServers'], ENT_QUOTES ) );
+	if( isset( $_POST['cidAuthCode'] ) ) $bodyHTML->assignElement( "cidAuthCode", HTMLLoader::escapeHTML( $_POST['cidAuthCode'], ENT_QUOTES ) );
 	if( isset( $_POST['enableProfiling'] ) ) {
 		if( $_POST['enableProfiling'] == 1 ) {
 			$bodyHTML->assignElement( "enableProfiling1", "checked" );
 		} else $bodyHTML->assignElement( "enableProfiling0", "checked" );
 	}
-	if( isset( $_POST['defaultWiki'] ) ) $bodyHTML->assignElement( "defaultWiki", $_POST['defaultWiki'] );
+	if( isset( $_POST['defaultWiki'] ) ) $bodyHTML->assignElement( "defaultWiki", HTMLLoader::escapeHTML( $_POST['defaultWiki'], ENT_QUOTES ) );
 	if( isset( $_POST['availabilityThrottle'] ) ) $bodyHTML->assignElement( "availabilityThrottle",
-	                                                                        $_POST['availabilityThrottle']
+	                                                                        HTMLLoader::escapeHTML( $_POST['availabilityThrottle'], ENT_QUOTES )
 	);
 	if( isset( $_POST['autoFPReport'] ) ) {
 		if( $_POST['autoFPReport'] == 1 ) {
@@ -356,13 +368,13 @@ if( $toLoad == 1 ) {
 	$bodyHTML->assignElement( "usewikidboptions", $htmlText );
 	if( $configuration1['enableAPILogging'] === false ) $bodyHTML->assignElement( "apiCalldisplay", "none" );
 	else $bodyHTML->assignElement( "apiCalldisplay", "block" );
-	if( isset( $_POST['wikiName'] ) ) $bodyHTML->assignElement( "wikiName", $_POST['wikiName'] );
-	if( isset( $_POST['i18nsource'] ) ) $bodyHTML->assignElement( "i18nsource", $_POST['i18nsource'] );
-	if( isset( $_POST['i18nsourcename'] ) ) $bodyHTML->assignElement( "i18nsourcename", $_POST['i18nsourcename'] );
-	if( isset( $_POST['language'] ) ) $bodyHTML->assignElement( "language", $_POST['language'] );
-	if( isset( $_POST['rooturl'] ) ) $bodyHTML->assignElement( "rooturl", $_POST['rooturl'] );
-	if( isset( $_POST['apiurl'] ) ) $bodyHTML->assignElement( "apiurl", $_POST['apiurl'] );
-	if( isset( $_POST['oauthurl'] ) ) $bodyHTML->assignElement( "oauthurl", $_POST['oauthurl'] );
+	if( isset( $_POST['wikiName'] ) ) $bodyHTML->assignElement( "wikiName", HTMLLoader::escapeHTML( $_POST['wikiName'], ENT_QUOTES ) );
+	if( isset( $_POST['i18nsource'] ) ) $bodyHTML->assignElement( "i18nsource", HTMLLoader::escapeHTML( $_POST['i18nsource'], ENT_QUOTES ) );
+	if( isset( $_POST['i18nsourcename'] ) ) $bodyHTML->assignElement( "i18nsourcename", HTMLLoader::escapeHTML( $_POST['i18nsourcename'], ENT_QUOTES ) );
+	if( isset( $_POST['language'] ) ) $bodyHTML->assignElement( "language", HTMLLoader::escapeHTML( $_POST['language'], ENT_QUOTES ) );
+	if( isset( $_POST['rooturl'] ) ) $bodyHTML->assignElement( "rooturl", HTMLLoader::escapeHTML( $_POST['rooturl'], ENT_QUOTES ) );
+	if( isset( $_POST['apiurl'] ) ) $bodyHTML->assignElement( "apiurl", HTMLLoader::escapeHTML( $_POST['apiurl'], ENT_QUOTES ) );
+	if( isset( $_POST['oauthurl'] ) ) $bodyHTML->assignElement( "oauthurl", HTMLLoader::escapeHTML( $_POST['oauthurl'], ENT_QUOTES ) );
 	if( isset( $_POST['runpage'] ) ) {
 		if( $_POST['runpage'] == 1 ) $bodyHTML->assignElement( "runpage1", "checked" );
 		else $bodyHTML->assignElement( "runpage0", "checked" );
@@ -371,11 +383,11 @@ if( $toLoad == 1 ) {
 		if( $_POST['nobots'] == 1 ) $bodyHTML->assignElement( "nobots1", "checked" );
 		else $bodyHTML->assignElement( "nobots0", "checked" );
 	}
-	if( isset( $_POST['apiCall'] ) ) $bodyHTML->assignElement( "apiCall", $_POST['apiCall'] );
-	if( isset( $_POST['usekeys'] ) ) {
+	if( isset( $_POST['apiCall'] ) ) $bodyHTML->assignElement( "apiCall", HTMLLoader::escapeHTML( $_POST['apiCall'], ENT_QUOTES ) );
+	if( isset( $_POST['usekeys'] ) && isset( $oauthKeys[$_POST['usekeys']] ) ) {
 		$bodyHTML->assignElement( "usekeys{$_POST['usekeys']}", "checked" );
 	}
-	if( isset( $_POST['usewikidb'] ) ) {
+	if( isset( $_POST['usewikidb'] ) && isset( $oauthKeys[$_POST['usewikidb']] ) ) {
 		$bodyHTML->assignElement( "usewikidb{$_POST['usewikidb']}", "checked" );
 	}
 } else {
@@ -383,7 +395,7 @@ if( $toLoad == 1 ) {
 	header( "Location: index.php", true, 308 );
 }
 
-$bodyHTML->assignElement( "actiontarget", "setup.php" );
+$bodyHTML->assignElement( "actiontarget", "setup.php?token=" . HTMLLoader::escapeHTML( urlencode( $_GET['token'] ), ENT_QUOTES ) );
 $bodyHTML->finalize();
 
 $mainHTML->assignElement( "body", $bodyHTML->getLoadedTemplate() );

@@ -210,7 +210,6 @@ class User {
 			}
 			$this->wikiGroups = $this->oauthObject->getGroupRights();
 			$this->wikiRights = $this->oauthObject->getRights();
-			$this->debug = isset( $_SESSION['debug'] );
 			$changeUserArray = [];
 			$dbUser = $this->dbObject->getUser( $this->userID, $this->wiki );
 			if( !empty( $dbUser ) ) {
@@ -277,7 +276,7 @@ class User {
 				}
 				$this->theme = $dbUser['user_default_theme'];
 
-				if( unserialize( $dbUser['data_cache'] ) != [
+				if( unserialize( $dbUser['data_cache'], [ 'allowed_classes' => false ] ) != [
 						'registration_epoch' => $this->registered,
 						'editcount'          => $this->editCount,
 						'wikirights'         => $this->oauthObject->getRights(),
@@ -320,6 +319,12 @@ class User {
 				);
 				$this->compileFlags();
 			}
+			//Debug mode prints SQL queries and errors, so only users who can configure the system may turn it on.
+			if( $this->validatePermission( 'configuresystemsetup' ) ) {
+				if( isset( $_SESSION['debugrequested'] ) ) $_SESSION['debugmode'] = true;
+			} else unset( $_SESSION['debugmode'] );
+			unset( $_SESSION['debugrequested'], $_SESSION['debug'] );
+			$this->debug = isset( $_SESSION['debugmode'] );
 		} else {
 			$this->loggedOn = false;
 			$dbUser = $this->dbObject->getUser( $user, $this->wiki );
@@ -327,7 +332,7 @@ class User {
 				$this->userID = $dbUser['user_id'];
 				$this->username = $dbUser['user_name'];
 				$this->language = $dbUser['language'];
-				$dataCache = unserialize( $dbUser['data_cache'] );
+				$dataCache = unserialize( $dbUser['data_cache'], [ 'allowed_classes' => false ] );
 				$this->userLinkID = $dbUser['user_link_id'];
 				if( $dataCache !== false ) {
 					if( $dataCache['blockwiki'] === true ) {
@@ -872,7 +877,7 @@ class User {
 	}
 
 	public function validateEmailHash( $hash ) {
-		return $this->emailHash == $hash;
+		return !empty( $this->emailHash ) && is_string( $hash ) && hash_equals( (string)$this->emailHash, $hash );
 	}
 
 	public function getEmailNewFPReport() {
