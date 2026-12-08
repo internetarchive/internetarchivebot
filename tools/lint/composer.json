@@ -1,0 +1,23 @@
+{
+  "description": "Lint tools for InternetArchiveBot, kept apart from the bot's own dependencies. Run from the repository root: composer --working-dir=tools/lint install, then composer --working-dir=tools/lint test (or fix).",
+  "require": {
+    "php": ">=8.1",
+    "mediawiki/mediawiki-codesniffer": "48.0.2",
+    "php-parallel-lint/php-parallel-lint": "1.4.0",
+    "php-parallel-lint/php-console-highlighter": "1.0.0"
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    }
+  },
+  "scripts": {
+    "test": [
+      "@lint",
+      "@phpcs"
+    ],
+    "lint": "cd ../.. && tools/lint/vendor/bin/parallel-lint . --exclude vendor --exclude tools/lint/vendor --exclude .git",
+    "phpcs": "cd ../.. && tools/lint/vendor/bin/phpcs -sp --cache",
+    "fix": "cd ../.. && tools/lint/vendor/bin/phpcbf"
+  }
+}
