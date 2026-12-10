@@ -128,6 +128,7 @@
 	"domainlivestate": "Globalno trenutno stanje",
 	"affectedpagestab": "Prizadete strani",
 	"domaindataerror": "Napaka podatkov o domeni",
+	"invalidwikiname": "Ime vikija lahko vsebuje samo črke, številke, podčrtaje in vezaje.",
 	"dberror": "Napaka podatkovne zbirke",
 	"404domain": "Manjkajoča domena",
 	"domaindatachangeglobalstate": "sprememba globalnega trenutnega stanja domene {{htmllogobjecttext}} iz <b>{{logfrom}}</b> v {{logto}}",

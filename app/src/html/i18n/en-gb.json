@@ -3,11 +3,13 @@
 		"authors": [
 			"Back ache",
 			"Dreamy Jazz",
-			"Reedy"
+			"Reedy",
+			"Roaa"
 		]
 	},
 	"runbotmenutitleanalysis": "Analyse a page",
 	"urlinterfaceinstructions1a": "There are many ways to format a URL pointing to the same site. This tool will normalise it to a consistent format, to ensure best results and experience",
+	"invalidwikiname": "قد يحتوي اسم الويكي على حروف وارقام و شرطات سفلية ووصلات فقط",
 	"pageanalysisinstructions1": "Type in the title of the page you wish to run the bot code on, exactly as seen on wiki, and push Analyse. Keep in mind that:",
 	"pageanalysis": "Analyse a page",
 	"analyze": "Analyse",

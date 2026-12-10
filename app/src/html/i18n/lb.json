@@ -141,6 +141,7 @@
 	"welcome": "Wëllkomm",
 	"interacedisabled": "Interface desaktivéiert",
 	"affectedpagestab": "Betraffe Säiten",
+	"invalidwikiname": "Am Numm vun der Wiki däerfen nëmme Buschtawen, Zifferen, Ënnerstrécher a Bindestrécher virkommen.",
 	"dberror": "Datebank-Feelere",
 	"domaindatadeleteall": "geläscht Archive fir {{htmllogobjecttext}}",
 	"howtouse": "Wéi benotzen",

@@ -406,6 +406,7 @@
 	"targetdomains": "已选择要修改的域名",
 	"domaindataerror": "域名数据错误",
 	"invaliddomaindata": "提供的域名ID无效",
+	"invalidwikiname": "wiki名称只能包含字母、数字、下划线和连字符。",
 	"domainsearchempty": "没有找到与搜索关键词匹配的域名",
 	"dberror": "数据库错误",
 	"wikidbconnectfailed": "无法连接到维基百科数据库。已使用故障转移系统。如果此消息持续出现，请报告。",
