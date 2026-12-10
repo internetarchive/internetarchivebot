@@ -1925,6 +1925,108 @@ function changeDomainData() {
 	return true;
 }
 
+/**
+ * API counterpart of changeDomainData(): sets the global live state of one domain.
+ *
+ * Only the global states are offered (none, subscription, permadead, permalive).
+ * The GUI's alive/dead bulk URL changes and archive deletion are not available here.
+ *
+ * Parameters: domain (host name, or a URL to take the host from), state (name or 0-3),
+ * reason (optional), token and checksum.
+ */
+function changeDomainState( &$jsonOut ) {
+	global $loadedArguments, $dbObject, $userObject;
+	$jsonOut['result'] = "fail";
+	if ( !validateToken( $jsonOut ) ) return false;
+	if ( !validatePermission( "changedomaindata", true, $jsonOut ) ) return false;
+	if ( !validateChecksum( $jsonOut ) ) return false;
+	if ( !validateNotBlocked( $jsonOut ) ) return false;
+
+	$states = [ "none" => 0, "subscription" => 1, "permadead" => 2, "permalive" => 3 ];
+	$stateNames = array_flip( $states );
+	$reason = isset( $loadedArguments['reason'] ) ? trim( $loadedArguments['reason'] ) : "";
+
+	// The host is stored as parse_url() returns it, so strip any scheme, port, path or query.
+	$domain = isset( $loadedArguments['domain'] ) ? strtolower( trim( $loadedArguments['domain'] ) ) : "";
+	if ( strpos( $domain, "//" ) === false ) $domain = "//$domain";
+	$domain = parse_url( $domain, PHP_URL_HOST );
+	if ( empty( $domain ) ) {
+		$jsonOut['missingvalue'] = "domain";
+		$jsonOut['errormessage'] = "The parameter \"domain\" is required, as a host name such as sample.example.com.";
+
+		return false;
+	}
+
+	$state = isset( $loadedArguments['state'] ) ? strtolower( trim( $loadedArguments['state'] ) ) : "";
+	if ( isset( $states[$state] ) ) {
+		$newState = $states[$state];
+	} elseif ( in_array( $state, [ "0", "1", "2", "3" ], true ) ) {
+		$newState = (int)$state;
+	} else {
+		$jsonOut['domaindataerror'] = "illegalstate";
+		$jsonOut['errormessage'] =
+			"The parameter \"state\" must be one of: " . implode( ", ", array_keys( $states ) ) . ".";
+
+		return false;
+	}
+
+	$res = $dbObject->queryDB( "SELECT * FROM " . DB::quoteIdentifier( DB ) .
+	                           ".externallinks_paywall WHERE `domain` = '" . $dbObject->sanitize( $domain ) . "';"
+	);
+	if ( $res === false ) {
+		$jsonOut['domaindataerror'] = "unknownerror";
+		$jsonOut['errormessage'] = "The domain could not be looked up.";
+
+		return false;
+	}
+	$paywall = $res->fetch_assoc();
+	if ( empty( $paywall ) ) {
+		$jsonOut['domaindataerror'] = "404domain";
+		$jsonOut['errormessage'] = "The bot has no record of the domain \"$domain\".";
+
+		return false;
+	}
+	$oldState = (int)$paywall['paywall_status'];
+
+	$jsonOut['domain'] = $paywall['domain'];
+	$jsonOut['paywallid'] = (int)$paywall['paywall_id'];
+	$jsonOut['oldstate'] = $stateNames[$oldState] ?? $oldState;
+	$jsonOut['newstate'] = $stateNames[$newState];
+
+	if ( $oldState === $newState ) {
+		$jsonOut['result'] = "success";
+		$jsonOut['unchanged'] = true;
+
+		return true;
+	}
+
+	// The same permissions the GUI requires to leave and to enter each state.
+	if ( $oldState === 2 && !validatePermission( "deblacklistdomains", true, $jsonOut ) ) return false;
+	if ( $oldState === 3 && !validatePermission( "dewhitelistdomains", true, $jsonOut ) ) return false;
+	if ( $newState === 2 && !validatePermission( "blacklistdomains", true, $jsonOut ) ) return false;
+	if ( $newState === 3 && !validatePermission( "whitelistdomains", true, $jsonOut ) ) return false;
+
+	if ( !$dbObject->executePrepared( "UPDATE " . DB::quoteIdentifier( DB ) .
+	                                  ".externallinks_paywall SET `paywall_status` = ? WHERE `paywall_id` = ?;",
+	                                  "ii", [ $newState, (int)$paywall['paywall_id'] ]
+	) ) {
+		$jsonOut['domaindataerror'] = "unknownerror";
+		$jsonOut['errormessage'] = "The domain's state could not be changed.";
+
+		return false;
+	}
+
+	$dbObject->insertLogEntry( "global", WIKIPEDIA, "domaindata", "changeglobalstate",
+	                           $paywall['paywall_id'], $paywall['domain'],
+	                           $userObject->getUserLinkID(), $oldState, $newState, $reason
+	);
+
+	$jsonOut['result'] = "success";
+	$userObject->setLastAction( time() );
+
+	return true;
+}
+
 function toggleRunPage() {
 	global $loadedArguments, $dbObject, $userObject, $mainHTML, $oauthObject, $modifiedLinks, $runStats, $accessibleWikis, $locales;
 

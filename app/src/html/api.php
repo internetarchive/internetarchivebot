@@ -119,6 +119,10 @@ if ( !empty( $loadedArguments['action'] ) ) {
 			if ( !$oauthObject->isLoggedOn() ) dieAuthError();
 			changeURLData( $jsonOut );
 			break;
+		case "modifydomain":
+			if ( !$oauthObject->isLoggedOn() ) dieAuthError();
+			changeDomainState( $jsonOut );
+			break;
 		case "analyzepage":
 			if ( !$oauthObject->isLoggedOn() ) dieAuthError();
 			if ( isset( $_SESSION['apiaccess'] ) ) {
