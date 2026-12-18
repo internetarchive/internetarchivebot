@@ -38,7 +38,26 @@
 
 use Wikimedia\DeadlinkChecker\CheckIfDead;
 
+/**
+ * Thrown when parsing a page's links takes longer than Parser::PARSE_TIME_LIMIT
+ */
+class ParseTimeLimitException extends Exception {
+}
+
 class Parser {
+
+	/**
+	 * Longest time, in seconds, that parsing one page's links may take
+	 */
+	const PARSE_TIME_LIMIT = 30;
+
+	/**
+	 * When the current page parse must stop, as a microtime( true ) value.  False when no parse is running.
+	 *
+	 * @var float|false
+	 * @access protected
+	 */
+	protected $parseDeadline = false;
 
 	/**
 	 * The API class
@@ -1288,12 +1307,53 @@ class Parser {
 	 * @param bool $webRequest Return false is analysis exceeds 300 parsed elements
 	 *
 	 * @access    public
-	 * @return array All parsed links
+	 * @return array|false All parsed links.  False if the page can't be parsed, or parsing takes longer than
+	 *     PARSE_TIME_LIMIT seconds.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
 	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public function parseLinks( $referenceOnly = false, $text = false, $webRequest = false ) {
+		// Nested parses of reference and template contents share the outermost call's deadline.
+		if ( $this->parseDeadline !== false ) return $this->parseLinksWithinDeadline( $referenceOnly, $text, $webRequest );
+
+		$this->parseDeadline = microtime( true ) + self::PARSE_TIME_LIMIT;
+		try {
+			return $this->parseLinksWithinDeadline( $referenceOnly, $text, $webRequest );
+		} catch ( ParseTimeLimitException $e ) {
+			echo "ERROR: PARSE TIME LIMIT EXCEEDED\n";
+
+			return false;
+		} finally {
+			$this->parseDeadline = false;
+		}
+	}
+
+	/**
+	 * Throw if the current page parse has run past its deadline
+	 *
+	 * @access    protected
+	 * @return void
+	 * @throws ParseTimeLimitException
+	 */
+	protected function checkParseDeadline() {
+		if ( $this->parseDeadline !== false && microtime( true ) > $this->parseDeadline ) {
+			throw new ParseTimeLimitException( "Parsing took longer than " . self::PARSE_TIME_LIMIT . " seconds" );
+		}
+	}
+
+	/**
+	 * Does the work of parseLinks().  Throws ParseTimeLimitException once the page's parse deadline has passed.
+	 *
+	 * @param bool $referenceOnly
+	 * @param string $text Page text to analyze
+	 * @param bool $webRequest Return false is analysis exceeds 300 parsed elements
+	 *
+	 * @access    protected
+	 * @return array|false All parsed links
+	 * @throws ParseTimeLimitException
+	 */
+	protected function parseLinksWithinDeadline( $referenceOnly = false, $text = false, $webRequest = false ) {
 		$returnArray = [];
 		$namedReferences = [];
 
@@ -1340,6 +1400,7 @@ class Parser {
 			unset( $start, $startOffset, $end );
 			$subArray = [];
 
+			$this->checkParseDeadline();
 			if ( IAVERBOSE ) {
 				echo "Processing offset $pos\n";
 			}
@@ -2146,6 +2207,7 @@ class Parser {
 
 				}
 				do {
+					$this->checkParseDeadline();
 					$reset = false;
 					if ( isset( $conflictingBracket ) ) {
 						if ( $conflictingBracket[0] == $bracketItem[0] ) {
@@ -2185,6 +2247,8 @@ class Parser {
 					$moveStart = false;
 					if ( $tOffset !== false ) {
 						do {
+							// Unbalanced brackets make this loop rescan the rest of the page, so it's quadratic.
+							$this->checkParseDeadline();
 							$reset = false;
 							$skipString = "";
 							if ( !isset( $tOffset2 ) ) {
