@@ -3900,6 +3900,73 @@ class Parser {
 	}
 
 	/**
+	 * Seconds of request time one host may use for dead-link checks on a single page
+	 */
+	const HOST_CHECK_TIME_BUDGET = 120;
+
+	/**
+	 * Check links for being dead without letting one slow host hold up the page
+	 *
+	 * Links on the same host are checked one at a time, so a host that stalls every request would otherwise cost a
+	 * full timeout per link.  The links are checked in rounds of at most one link per host.  Once a host has used up
+	 * HOST_CHECK_TIME_BUDGET seconds of request time, its remaining links are left for a later run.  Each host's most
+	 * overdue links go first, so all of them get checked over time.
+	 *
+	 * @param array $toCheck URLs to check, keyed by link ID.  Links that weren't checked are removed.
+	 *
+	 * @access    protected
+	 * @return array [ results, errors, request details ], each keyed by URL like CheckIfDead's own getters
+	 */
+	protected function checkLinksWithinHostBudget( array &$toCheck ) {
+		$queues = [];
+		foreach ( $toCheck as $tid => $url ) {
+			$parts = $this->deadCheck->parseURL( $url );
+			$host = ( $parts === false || empty( $parts['host'] ) ) ? '' : strtolower( $parts['host'] );
+			$queues[$host][$tid] = (int)( $this->commObject->db->dbValues[$tid]['last_deadCheck'] ?? 0 );
+		}
+		foreach ( $queues as $host => $queue ) {
+			asort( $queues[$host] );
+		}
+
+		$results = $errors = $details = $hostTime = $checked = [];
+		$round = 0;
+		while ( true ) {
+			$batch = $batchHosts = [];
+			foreach ( $queues as $host => $queue ) {
+				if ( empty( $queue ) || ( $hostTime[$host] ?? 0 ) >= self::HOST_CHECK_TIME_BUDGET ) continue;
+				$tid = array_key_first( $queue );
+				unset( $queues[$host][$tid] );
+				$batch[$tid] = $toCheck[$tid];
+				$batchHosts[$tid] = $host;
+			}
+			if ( empty( $batch ) ) break;
+			if ( $round++ > 0 ) $this->pauseBetweenCheckRounds();
+
+			foreach ( $this->deadCheck->areLinksDead( $batch ) as $url => $result ) $results[$url] = $result;
+			foreach ( $this->deadCheck->getErrors() as $url => $error ) $errors[$url] = $error;
+			foreach ( $this->deadCheck->getRequestDetails() as $url => $detail ) $details[$url] = $detail;
+			foreach ( $batch as $tid => $url ) {
+				$checked[$tid] = true;
+				$hostTime[$batchHosts[$tid]] =
+					( $hostTime[$batchHosts[$tid]] ?? 0 ) + (float)( $details[$url]['total_time'] ?? 0 );
+			}
+		}
+		$toCheck = array_intersect_key( $toCheck, $checked );
+
+		return [ $results, $errors, $details ];
+	}
+
+	/**
+	 * Wait between rounds of dead-link checks, the same pause CheckIfDead takes between its own batches
+	 *
+	 * @access    protected
+	 * @return void
+	 */
+	protected function pauseBetweenCheckRounds() {
+		sleep( 1 );
+	}
+
+	/**
 	 * Update the link details array with values stored in the DB, and vice versa
 	 * Updates the dead status of the given link
 	 *
@@ -3926,10 +3993,7 @@ class Parser {
 				$toCheck[$tid] = $link['url'];
 			}
 		}
-		$results = $this->deadCheck->areLinksDead( $toCheck );
-		$errors = $this->deadCheck->getErrors();
-		$details = $this->deadCheck->getRequestDetails();
-		// $snapshots  = $this->deadCheck->getRequestSnapshots();
+		[ $results, $errors, $details ] = $this->checkLinksWithinHostBudget( $toCheck );
 		// A rate-limited request (HTTP 429) says nothing about whether the page exists.  Count it as inconclusive, so the
 		// stored state stays as it is and the link gets checked again next time.
 		foreach ( $toCheck as $url ) {
