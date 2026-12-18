@@ -142,6 +142,7 @@ class API {
 	 * @var DB
 	 */
 	protected static $categories = false;
+	protected static $categoryPages = [];
 
 	/**
 	 * Stores the last edits made within the edit period, if applicable
@@ -2006,17 +2007,21 @@ class API {
 	 * @param array $titles A list of category titles
 	 * @param array $resume Where to resume in the batch retrieval process
 	 * @param bool $recurse Whether this is a recursive lookup
+	 * @param int|false $limit Stop fetching once more than this many distinct pages are found. False for no limit.
 	 *
 	 * @access    public
 	 * @static
 	 * @return array A list of pages with respective page IDs. False if a category lookup fails.
+	 *     When $limit is exceeded, the list is cut short and has more than $limit entries.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
 	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
-	public static function getArticlesFromCategory( array $titles, array $resume = [], $recurse = false ) {
-		$returnArray = [];
-		if ( self::$categories === false || $recurse === false ) self::$categories = [];
+	public static function getArticlesFromCategory( array $titles, array $resume = [], $recurse = false, $limit = false ) {
+		if ( self::$categories === false || $recurse === false ) {
+			self::$categories = [];
+			self::$categoryPages = [];
+		}
 		foreach ( $titles as $title ) {
 			if ( in_array( $title, self::$categories, true ) ) continue;
 			self::$categories[] = $title;
@@ -2047,17 +2052,19 @@ class API {
 				$data = self::makeHTTPRequest( API, $params, false, true, [], [], $metricsArray, 3 );
 				$data = json_decode( $data, true );
 				if ( !isset( $data['query']['categorymembers'] ) || !is_array( $data['query']['categorymembers'] ) ) {
-					if ( $recurse === false ) self::$categories = false;
+					if ( $recurse === false ) self::resetCategoryLookup();
 					return false;
 				}
 				foreach ( $data['query']['categorymembers'] as $categorymember ) {
 					if ( !isset( $categorymember['ns'], $categorymember['title'] ) ) {
-						if ( $recurse === false ) self::$categories = false;
+						if ( $recurse === false ) self::resetCategoryLookup();
 						return false;
 					}
 					if ( $categorymember['ns'] == 14 ) $subcategories[] = $categorymember['title'];
-					elseif ( $categorymember['ns'] == 0 ) $returnArray[] = $categorymember;
+					elseif ( $categorymember['ns'] == 0 ) self::$categoryPages[$categorymember['title']] = $categorymember;
 				}
+				// Past the caller's limit the list can only be rejected, so stop fetching.
+				if ( $limit !== false && count( self::$categoryPages ) > $limit ) break 2;
 				if ( isset( $data['continue'] ) ) {
 					$resume = $data['continue'];
 				} else {
@@ -2066,17 +2073,32 @@ class API {
 				}
 			}
 			foreach ( $subcategories as $subcategory ) {
-				$subcatPages = self::getArticlesFromCategory( [ $subcategory ], [], true );
-				if ( $subcatPages === false ) {
-					if ( $recurse === false ) self::$categories = false;
+				if ( self::getArticlesFromCategory( [ $subcategory ], [], true, $limit ) === false ) {
+					if ( $recurse === false ) self::resetCategoryLookup();
 					return false;
 				}
-				foreach ( $subcatPages as $page ) $returnArray[] = $page;
+				if ( $limit !== false && count( self::$categoryPages ) > $limit ) break 2;
 			}
 		}
-		if ( $recurse === false ) self::$categories = false;
+		// Nested lookups add to the shared list; only the outermost call returns it.
+		if ( $recurse === true ) return true;
+
+		$returnArray = array_values( self::$categoryPages );
+		self::resetCategoryLookup();
 
 		return $returnArray;
+	}
+
+	/**
+	 * Clear the state shared by a category lookup and its nested lookups
+	 *
+	 * @access    protected
+	 * @static
+	 * @return void
+	 */
+	protected static function resetCategoryLookup() {
+		self::$categories = false;
+		self::$categoryPages = [];
 	}
 
 	/**
