@@ -4773,6 +4773,56 @@ function loadConfigWiki( $fromSystem = false ) {
 	$mainHTML->assignElement( "body", $bodyHTML->getLoadedTemplate() );
 }
 
+/**
+ * Return a wiki's bot behavior settings and citation template rules, read-only, for the API.
+ * These are what the wiki configuration page shows.  Tools that edit pages before the bot visits
+ * them need to know how the bot will treat those pages, for example whether a dead link tag is
+ * trusted (tag_override) or which citation parameter values count as dead.
+ * Nothing is written: the maps are read straight from the database, without CiteMap::getMaps(),
+ * which fills in missing rules and saves them.
+ */
+function loadWikiConfigData( &$jsonOut ) {
+	global $accessibleWikis, $defaultWiki;
+	if ( !validatePermission( "viewwikiconfig", false, $jsonOut ) ) return false;
+	if ( !defined( 'WIKIPEDIA' ) || !isset( $accessibleWikis[WIKIPEDIA] ) ) {
+		$jsonOut['requesterror'] = "404";
+		$jsonOut['errormessage'] = "Unknown wiki.  Use the wiki parameter to name one the bot runs on.";
+
+		return false;
+	}
+	$jsonOut['wiki'] = WIKIPEDIA;
+
+	// The wiki configuration page shows the default wiki's settings when a wiki has too few of its own.
+	$configuration = DB::getConfiguration( WIKIPEDIA, "wikiconfig" );
+	$jsonOut['usingdefaultwiki'] = false;
+	if ( empty( $configuration ) || count( $configuration ) < 10 ) {
+		$configuration = DB::getConfiguration( $defaultWiki, "wikiconfig" );
+		$jsonOut['usingdefaultwiki'] = $defaultWiki;
+	}
+	$jsonOut['wikiconfig'] = [];
+	foreach ( $configuration as $key => $value ) {
+		$jsonOut['wikiconfig'][$key] = exportConfigValue( $value );
+	}
+
+	$jsonOut['citationrules'] = [];
+	$rules = DB::getConfiguration( WIKIPEDIA, "citation-rules" );
+	if ( !empty( $rules ) ) foreach ( $rules as $name => $value ) {
+		$jsonOut['citationrules'][$name] = exportConfigValue( $value );
+	}
+
+	return true;
+}
+
+// A CiteMap becomes its map string, as the configuration pages show it, and its parsed map.
+function exportConfigValue( $value ) {
+	if ( $value instanceof CiteMap ) {
+		return [ 'mapstring' => $value->getString(), 'map' => $value->getMap() ];
+	}
+	if ( is_object( $value ) ) return null;
+
+	return $value;
+}
+
 function loadRunPages( &$jsonOut = false ) {
 	global $mainHTML, $userObject, $userCache, $accessibleWikis, $dbObject, $oauthObject;
 	if ( $jsonOut === false ) {
