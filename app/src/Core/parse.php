@@ -126,7 +126,7 @@ class Parser {
 	 */
 	public function __construct( API $commObject ) {
 		$this->commObject = $commObject;
-		$this->deadCheck = new CheckIfDead( 20, 60, CIDUSERAGENT, true, true );
+		$this->deadCheck = new PublicCheckIfDead( 20, 60, CIDUSERAGENT, true, true );
 		$tmp = GENERATORCLASS;
 		$this->generator = new $tmp( $commObject );
 		CiteMap::loadGenerator( $this->generator );
