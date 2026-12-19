@@ -2961,7 +2961,7 @@ class API {
 		$returnArray = [ 'result' => [], 'errors' => [] ];
 		foreach ( $urls as $id => $url ) {
 			// Skip over archive.org URLs
-			if ( strpos( parse_url( $url, PHP_URL_HOST ), 'archive.org' ) !== false ) {
+			if ( self::isHostOf( parse_url( $url, PHP_URL_HOST ), 'archive.org' ) ) {
 				$returnArray['result'][$id] = null;
 				continue;
 			}
@@ -3505,7 +3505,7 @@ class API {
 		// Check to see if the DB can deliver the needed information already
 		foreach ( $data as $id => $item ) {
 			// Skip over archive.org URLs
-			if ( strpos( parse_url( $item[0], PHP_URL_HOST ), 'archive.org' ) !== false ) {
+			if ( self::isHostOf( parse_url( $item[0], PHP_URL_HOST ), 'archive.org' ) ) {
 				$returnArray['result'][$id] = false;
 				$this->db->dbValues[$id]['has_archive'] = 0;
 				$this->db->dbValues[$id]['archived'] = 0;
@@ -3537,7 +3537,8 @@ class API {
 			$getURLs[$id] = "url=$url" . ( !is_null( $time ) ? "&timestamp=" . date( 'YmdHis', $time ) : "" ) .
 				"&closest=before&statuscodes=200&statuscodes=203&statuscodes=206&tag=$id";
 		}
-		$res = self::CDXQuery( $getURLs, $cdxMaster, $centralised );
+		if ( empty( $getURLs ) ) return $returnArray;
+		$res = $this->lookupArchiveSnapshots( $getURLs, $cdxMaster, $centralised );
 		if ( !empty( $res['results'] ) ) {
 			foreach ( $getURLs as $id => $post ) {
 				if ( !is_null( $res['results'][$id] ) ) {
@@ -3585,7 +3586,7 @@ class API {
 		$res = null;
 		unset( $res );
 		if ( !empty( $getURLs ) ) {
-			$res = self::CDXQuery( $getURLs, $cdxMaster, $centralised );
+			$res = $this->lookupArchiveSnapshots( $getURLs, $cdxMaster, $centralised );
 			if ( !empty( $res['results'] ) ) {
 				foreach ( $getURLs as $id => $post ) {
 					if ( isset( $res['runtime_errors'][$id] ) ) {
@@ -3643,6 +3644,11 @@ class API {
 		}
 
 		return $returnArray;
+	}
+
+	/** Look up available snapshots for the requested URLs. */
+	protected function lookupArchiveSnapshots( $urls, $cdxMaster, $centralised ) {
+		return self::CDXQuery( $urls, $cdxMaster, $centralised );
 	}
 
 	/**
