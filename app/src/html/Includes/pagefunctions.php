@@ -4778,11 +4778,14 @@ function loadConfigWiki( $fromSystem = false ) {
  * These are what the wiki configuration page shows.  Tools that edit pages before the bot visits
  * them need to know how the bot will treat those pages, for example whether a dead link tag is
  * trusted (tag_override) or which citation parameter values count as dead.
+ * Only the wiki's own settings are returned, never the default wiki's: the configuration page offers
+ * those as a starting point, but the bot does not use them.  The bot does not run on a wiki until every
+ * required setting is stored, so configured is false and missingsettings names the gaps until then.
  * Nothing is written: the maps are read straight from the database, without CiteMap::getMaps(),
  * which fills in missing rules and saves them.
  */
 function loadWikiConfigData( &$jsonOut ) {
-	global $accessibleWikis, $defaultWiki;
+	global $accessibleWikis;
 	if ( !validatePermission( "viewwikiconfig", false, $jsonOut ) ) return false;
 	if ( !defined( 'WIKIPEDIA' ) || !isset( $accessibleWikis[WIKIPEDIA] ) ) {
 		$jsonOut['requesterror'] = "404";
@@ -4792,17 +4795,16 @@ function loadWikiConfigData( &$jsonOut ) {
 	}
 	$jsonOut['wiki'] = WIKIPEDIA;
 
-	// The wiki configuration page shows the default wiki's settings when a wiki has too few of its own.
 	$configuration = DB::getConfiguration( WIKIPEDIA, "wikiconfig" );
-	$jsonOut['usingdefaultwiki'] = false;
-	if ( empty( $configuration ) || count( $configuration ) < 10 ) {
-		$configuration = DB::getConfiguration( $defaultWiki, "wikiconfig" );
-		$jsonOut['usingdefaultwiki'] = $defaultWiki;
-	}
+	$jsonOut['missingsettings'] = API::getMissingConfiguration( $configuration );
+	$jsonOut['configured'] = empty( $jsonOut['missingsettings'] );
 	$jsonOut['wikiconfig'] = [];
 	foreach ( $configuration as $key => $value ) {
 		$jsonOut['wikiconfig'][$key] = exportConfigValue( $value );
 	}
+	// As in API::fetchConfiguration(): on farms that already save new links to the Wayback Machine,
+	// the bot never submits live links, whatever the wiki has stored.
+	if ( defined( 'FARMAUTOARCHIVES' ) && FARMAUTOARCHIVES ) $jsonOut['wikiconfig']['archive_alive'] = 0;
 
 	$jsonOut['citationrules'] = [];
 	$rules = DB::getConfiguration( WIKIPEDIA, "citation-rules" );
