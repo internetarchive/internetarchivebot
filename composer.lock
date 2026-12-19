@@ -2277,16 +2277,16 @@
         },
         {
             "name": "wikimedia/deadlinkchecker",
-            "version": "v1.8.3.9",
+            "version": "v1.8.3.10",
             "source": {
                 "type": "git",
                 "url": "git@github.com:wikimedia/DeadlinkChecker.git",
-                "reference": "f4144953fe113cfb10c5743dc79f24fafae7b1fd"
+                "reference": "eb97618524b8837826a92a56031ede087158269a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/wikimedia/DeadlinkChecker/zipball/f4144953fe113cfb10c5743dc79f24fafae7b1fd",
-                "reference": "f4144953fe113cfb10c5743dc79f24fafae7b1fd",
+                "url": "https://api.github.com/repos/wikimedia/DeadlinkChecker/zipball/eb97618524b8837826a92a56031ede087158269a",
+                "reference": "eb97618524b8837826a92a56031ede087158269a",
                 "shasum": ""
             },
             "require": {
@@ -2341,7 +2341,7 @@
                 "deadlink",
                 "link"
             ],
-            "time": "2026-11-05T15:42:39+00:00"
+            "time": "2026-12-19T21:57:13+00:00"
         },
         {
             "name": "wikimedia/language-data",

@@ -3930,15 +3930,6 @@ class Parser {
 		$errors = $this->deadCheck->getErrors();
 		$details = $this->deadCheck->getRequestDetails();
 		// $snapshots  = $this->deadCheck->getRequestSnapshots();
-		// A rate-limited request (HTTP 429) says nothing about whether the page exists.  Count it as inconclusive, so the
-		// stored state stays as it is and the link gets checked again next time.
-		foreach ( $toCheck as $url ) {
-			if ( isset( $results[$url] ) && $results[$url] === true &&
-			    ( ( isset( $details[$url]['http_code'] ) && $details[$url]['http_code'] == 429 ) ||
-			      ( isset( $errors[$url] ) && $errors[$url] == "RESPONSE CODE: 429" ) ) ) {
-				$results[$url] = null;
-			}
-		}
 		$externalIP = file_get_contents( "http://ipecho.net/plain" );
 		$hostName = gethostname();
 
