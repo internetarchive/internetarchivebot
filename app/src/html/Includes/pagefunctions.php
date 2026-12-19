@@ -4774,7 +4774,7 @@ function loadConfigWiki( $fromSystem = false ) {
 }
 
 /**
- * Return a wiki's bot behavior settings and citation template rules, read-only, for the API.
+ * Return a wiki's bot behavior settings, citation defaults and citation template rules, read-only, for the API.
  * These are what the wiki configuration page shows.  Tools that edit pages before the bot visits
  * them need to know how the bot will treat those pages, for example whether a dead link tag is
  * trusted (tag_override) or which citation parameter values count as dead.
@@ -4806,10 +4806,21 @@ function loadWikiConfigData( &$jsonOut ) {
 	// the bot never submits live links, whatever the wiki has stored.
 	if ( defined( 'FARMAUTOARCHIVES' ) && FARMAUTOARCHIVES ) $jsonOut['wikiconfig']['archive_alive'] = 0;
 
+	// CiteMap keeps the wiki's citation defaults beside the per-template rules, under reserved names:
+	// the default map for every cite template, the template used when converting links to citations,
+	// and the default archive title, as the citation rules page shows them.  __UPDATED__ only times
+	// CiteMap's own refreshes.
+	$jsonOut['citationdefaults'] = [ 'template' => null, 'title' => null, 'map' => null ];
 	$jsonOut['citationrules'] = [];
 	$rules = DB::getConfiguration( WIKIPEDIA, "citation-rules" );
+	$reserved = [ '__TEMPLATE__' => 'template', '__TITLE__' => 'title', '__GLOBAL__' => 'map' ];
 	if ( !empty( $rules ) ) foreach ( $rules as $name => $value ) {
-		$jsonOut['citationrules'][$name] = exportConfigValue( $value );
+		if ( $name == '__UPDATED__' ) continue;
+		if ( isset( $reserved[$name] ) ) {
+			$jsonOut['citationdefaults'][$reserved[$name]] = exportConfigValue( $value );
+		} else {
+			$jsonOut['citationrules'][$name] = exportConfigValue( $value );
+		}
 	}
 
 	return true;
