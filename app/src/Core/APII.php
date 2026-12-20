@@ -44,18 +44,18 @@ class API {
 	/**
 	 * How many times a URL is submitted to Save Page Now before giving up for this run
 	 */
-	const SPN_SUBMIT_ATTEMPTS = 5;
+	private const SPN_SUBMIT_ATTEMPTS = 5;
 
 	/**
 	 * How long, in seconds, a job's status can go without a usable answer before giving up on the job.
 	 * Jobs that Save Page Now reports as pending are waited on for as long as they take.
 	 */
-	const SPN_STATUS_UNANSWERED_LIMIT = 300;
+	private const SPN_STATUS_UNANSWERED_LIMIT = 300;
 
 	/**
 	 * Save Page Now errors that are temporary, so the URL can be submitted again on a later run
 	 */
-	const SPN_TEMPORARY_ERRORS = [
+	private const SPN_TEMPORARY_ERRORS = [
 		'error:user-session-limit', 'error:celery', 'error:soft-time-limit-exceeded', 'error:proxy-error',
 		'error:browsing-timeout', 'error:no-browsers-available', 'error:redis-error', 'error:capture-location-error',
 		'error:unexpected-response', 'error:status-unanswered'
