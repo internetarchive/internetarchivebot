@@ -1190,6 +1190,7 @@ class API {
 			'archive_alive' => 1,
 			'convert_archives' => 1,
 			'convert_archives_encoding' => 1,
+			'leave_archive_urls' => 0,
 			'convert_to_cites' => 1,
 			'mladdarchivetalkonly' => "{link}->{newarchive}",
 			'mltaggedtalkonly' => "{link}",

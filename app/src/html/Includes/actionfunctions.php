@@ -2903,7 +2903,8 @@ function changeConfiguration() {
 			'no_talk_tags'              => 'string', 'paywall_tags' => 'string', 'deadlink_tags' => 'string',
 			'inlang_tags'               => 'string',
 			'verify_dead'               => 'bool', 'archive_alive' => 'bool', 'convert_archives' => 'bool',
-			'convert_archives_encoding' => 'bool', 'convert_to_cites' => 'bool', 'mladdarchivetalkonly' => 'string',
+			'convert_archives_encoding' => 'bool', 'leave_archive_urls' => 'bool', 'convert_to_cites' => 'bool',
+			'mladdarchivetalkonly'      => 'string',
 			'mltaggedtalkonly'          => 'string', 'mltagremovedtalkonly' => 'string', 'mladdarchive' => 'string',
 			'mlmodifyarchive'           => 'string', 'mlfix' => 'string', 'mltagged' => 'string',
 			'mltagremoved'              => 'string', 'mldefault' => 'string', 'plerror' => 'string',
@@ -2978,6 +2979,7 @@ function changeConfiguration() {
 					case "archive_alive":
 					case "convert_archives":
 					case "convert_archives_encoding":
+					case "leave_archive_urls":
 					case "convert_to_cites":
 					case "tag_cites":
 						if ( !isset( $loadedArguments[$key] ) ) {
