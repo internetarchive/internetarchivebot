@@ -42,6 +42,26 @@ use function Sentry\captureException;
 class API {
 
 	/**
+	 * How many times a URL is submitted to Save Page Now before giving up for this run
+	 */
+	const SPN_SUBMIT_ATTEMPTS = 5;
+
+	/**
+	 * How long, in seconds, a job's status can go without a usable answer before giving up on the job.
+	 * Jobs that Save Page Now reports as pending are waited on for as long as they take.
+	 */
+	const SPN_STATUS_UNANSWERED_LIMIT = 300;
+
+	/**
+	 * Save Page Now errors that are temporary, so the URL can be submitted again on a later run
+	 */
+	const SPN_TEMPORARY_ERRORS = [
+		'error:user-session-limit', 'error:celery', 'error:soft-time-limit-exceeded', 'error:proxy-error',
+		'error:browsing-timeout', 'error:no-browsers-available', 'error:redis-error', 'error:capture-location-error',
+		'error:unexpected-response', 'error:status-unanswered'
+	];
+
+	/**
 	 * Stores the global curl handle for the bot.
 	 *
 	 * @var resource
@@ -3012,7 +3032,7 @@ class API {
 			} else {
 				$body = "While running numerous SPN2 jobs, server-side errors were encountered:\r\n";
 				foreach ( $errorIDs as $tid ) {
-					$body .= "Error running URL " . $getURLs[$id] . "\r\n";
+					$body .= "Error running URL " . $getURLs[$tid] . "\r\n";
 					$body .= "	Exception: {$res[$tid]['error']['exception']}\r\n";
 					$body .= "	Status: {$res[$tid]['error']['status_ext']}\r\n";
 					$body .= "	Job ID: {$res[$tid]['error']['job_id']}\r\n";
@@ -3053,94 +3073,157 @@ class API {
 		$requestHeaders[] = "Accept: application/json";
 		$post['capture_outlinks'] = 1;
 		$apiURL = "https://web.archive.org/save";
+		$metricsArray = [
+			'name' => WIKIFARM,
+			'group_fields' => [
+				'ep' => 'archive_spn',
+				'ract' => 'save',
+				'sact' => '',
+				'cm' => "APII::SavePageNow()"
+			],
+			'aggregation_fields' => [
+				'batch_size' => count( $urls )
+			]
+		];
+		// Once Save Page Now stops giving answers we understand, it will most likely do the same for the rest of the
+		// batch, so the remaining URLs get the same error without being sent.
+		$unexpectedResponse = false;
 		foreach ( $urls as $tid => $url ) {
+			if ( $unexpectedResponse !== false ) {
+				$returnArray[$tid] = self::getSPNError( [
+					                                        'status_ext' => 'error:unexpected-response',
+					                                        'message'    => "Not sent, since an earlier URL got this answer: " .
+					                                                        $unexpectedResponse['error']['message']
+				                                        ]
+				);
+				continue;
+			}
 			$post['url'] = $url;
-			for ( $i = 0; $i <= 21; $i++ ) {
+			for ( $attempt = 1; $attempt <= self::SPN_SUBMIT_ATTEMPTS; $attempt++ ) {
+				// Give Save Page Now a little more time with each attempt.
+				if ( $attempt > 1 ) sleep( 2 * ( $attempt - 1 ) );
 				if ( IAVERBOSE ) echo "Posting to $apiURL\n";
-				$metricsArray = [
-					'name' => WIKIFARM,
-					'group_fields' => [
-						'ep' => 'archive_spn',
-						'ract' => 'save',
-						'sact' => '',
-						'cm' => "APII::SavePageNow()"
-					],
-					'aggregation_fields' => [
-						'batch_size' => count( $urls )
-					]
-				];
-				$data = self::makeHTTPRequest( $apiURL, $post, true, false, [], $requestHeaders, $metricsArray );
-				$data = json_decode( $data, true );
-				if ( isset( $data['status'] ) ) {
-					if ( $data['status'] == "error" ) {
-						if ( $data['status_ext'] == "error:user-session-limit" ) {
-							sleep( 2 );
-						} else {
-							$returnArray[$tid]['success'] = false;
-							$returnArray[$tid]['error'] = $data;
-							switch ( $data['status_ext'] ) {
-								case "error:user-session-limit":
-								case "error:celery":
-									$returnArray['archivable'] = 1;
-									break;
-								default:
-									$returnArray['archivable'] = 0;
-									break;
-							}
-							break;
-						}
-					}
-				} elseif ( isset( $data['job_id'] ) ) {
+				$response = self::makeHTTPRequest( $apiURL, $post, true, false, [], $requestHeaders, $metricsArray, 1 );
+				$httpCode = curl_getinfo( self::$globalCurl_handle, CURLINFO_HTTP_CODE );
+				$data = is_string( $response ) ? json_decode( $response, true ) : null;
+				if ( !empty( $data['job_id'] ) ) {
 					$jobQueueData[$tid] = $data['job_id'];
+					unset( $returnArray[$tid] );
 					break;
+				} elseif ( isset( $data['status'] ) && $data['status'] == "error" ) {
+					$returnArray[$tid] = self::getSPNError( $data );
+					// Too many captures are running for the account.  Wait for some of them to finish, then try again.
+					if ( ( $data['status_ext'] ?? '' ) != "error:user-session-limit" ) break;
+				} else {
+					$returnArray[$tid] = self::getSPNError( [
+						                                        'status_ext' => 'error:unexpected-response',
+						                                        'message'    => "HTTP $httpCode: " .
+						                                                        self::summarizeResponse( $response )
+					                                        ]
+					);
+				}
+			}
+			if ( isset( $returnArray[$tid] ) ) {
+				echo "Save Page Now couldn't take $url: {$returnArray[$tid]['error']['status_ext']} " .
+				     "({$returnArray[$tid]['error']['message']})\n";
+				if ( $returnArray[$tid]['error']['status_ext'] == 'error:unexpected-response' ) {
+					$unexpectedResponse = $returnArray[$tid];
 				}
 			}
 		}
-		curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPGET, 0 );
-		curl_setopt( self::$globalCurl_handle, CURLOPT_POST, 1 );
-		curl_setopt( self::$globalCurl_handle, CURLOPT_URL, "$apiURL/status" );
-		curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPHEADER, $requestHeaders );
-		$post = [];
+
+		// Wait for as long as Save Page Now reports a job as pending.  Only give up on a job when its status can't be
+		// read for SPN_STATUS_UNANSWERED_LIMIT seconds in a row.
+		$metricsArray['group_fields']['ract'] = 'status';
+		$lastAnswered = array_fill_keys( array_keys( $jobQueueData ), time() );
 		while ( !empty( $jobQueueData ) ) {
 			sleep( 2 );
 			foreach ( $jobQueueData as $tid => $job ) {
-
-				$post['job_id'] = $job;
-				curl_setopt( self::$globalCurl_handle, CURLOPT_POSTFIELDS, $post );
 				if ( IAVERBOSE ) echo "Posting to $apiURL/status\n";
-				$data = curl_exec( self::$globalCurl_handle );
-				$data = json_decode( $data, true );
-				if ( isset( $data['status'] ) ) {
-					if ( $data['status'] == "success" ) {
-						$returnArray[$tid]['archive_url'] =
-							"https://web.archive.org/web/{$data['timestamp']}/{$data['original_url']}";
-						$returnArray[$tid]['archive_time'] = strtotime( $data['timestamp'] );
-						$returnArray[$tid]['success'] = true;
-						unset( $jobQueueData[$tid] );
-					} elseif ( $data['status'] == "error" ) {
-						$returnArray[$tid]['success'] = false;
-						$returnArray[$tid]['error'] = $data;
-						switch ( $data['status_ext'] ) {
-							case "error:user-session-limit":
-							case "error:soft-time-limit-exceeded":
-							case "error:proxy-error":
-							case "error:browsing-timeout":
-							case "error:no-browsers-available":
-							case "error:redis-error":
-							case "error:capture-location-error":
-								$returnArray[$tid]['archivable'] = 1;
-								break;
-							default:
-								$returnArray[$tid]['archivable'] = 0;
-								break;
-						}
-						unset( $jobQueueData[$tid] );
-					}
+				$response = self::makeHTTPRequest( "$apiURL/status", [ 'job_id' => $job ], true, false, [], $requestHeaders,
+				                                   $metricsArray, 1
+				);
+				$httpCode = curl_getinfo( self::$globalCurl_handle, CURLINFO_HTTP_CODE );
+				$data = is_string( $response ) ? json_decode( $response, true ) : null;
+				$status = $data['status'] ?? null;
+				if ( $status == "success" ) {
+					$returnArray[$tid]['archive_url'] =
+						"https://web.archive.org/web/{$data['timestamp']}/{$data['original_url']}";
+					$returnArray[$tid]['archive_time'] = strtotime( $data['timestamp'] );
+					$returnArray[$tid]['success'] = true;
+					unset( $jobQueueData[$tid] );
+				} elseif ( $status == "error" ) {
+					$returnArray[$tid] = self::getSPNError( $data + [ 'job_id' => $job ] );
+					echo "Save Page Now couldn't take {$urls[$tid]}: {$returnArray[$tid]['error']['status_ext']} " .
+					     "({$returnArray[$tid]['error']['message']})\n";
+					unset( $jobQueueData[$tid] );
+				} elseif ( $status == "pending" ) {
+					$lastAnswered[$tid] = time();
+				} elseif ( time() - $lastAnswered[$tid] >= self::SPN_STATUS_UNANSWERED_LIMIT ) {
+					$message = "No usable status for " . self::SPN_STATUS_UNANSWERED_LIMIT . " seconds.  Last answer: HTTP " .
+					           "$httpCode: " . self::summarizeResponse( $response );
+					$returnArray[$tid] = self::getSPNError( [
+						                                        'status_ext' => 'error:status-unanswered',
+						                                        'message'    => $message, 'job_id' => $job
+					                                        ]
+					);
+					echo "Save Page Now couldn't take {$urls[$tid]}: error:status-unanswered ($message)\n";
+					unset( $jobQueueData[$tid] );
 				}
 			}
 		}
 
 		return $returnArray;
+	}
+
+	/**
+	 * Build a failed Save Page Now result from an error answer
+	 *
+	 * @access    protected
+	 * @static
+	 *
+	 * @param array $error The error.  Missing fields are filled in, so callers can rely on status_ext, message, job_id
+	 *                     and exception being there.
+	 *
+	 * @return array The result, with success set to false and archivable set to 1 if the error is temporary
+	 *
+	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @author    Maximilian Doerr (Cyberpower678)
+	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
+	 */
+	protected static function getSPNError( $error ) {
+		$error = array_merge( [
+			                      'status' => 'error', 'status_ext' => 'error:unknown', 'message' => '', 'job_id' => null,
+			                      'exception' => null
+		                      ], $error
+		);
+
+		return [
+			'success' => false,
+			'archivable' => in_array( $error['status_ext'], self::SPN_TEMPORARY_ERRORS, true ) ? 1 : 0,
+			'error' => $error
+		];
+	}
+
+	/**
+	 * Shorten a response body so it fits on one line of output
+	 *
+	 * @access    protected
+	 * @static
+	 *
+	 * @param string|null|bool $response The response body
+	 *
+	 * @return string The first 200 characters of the response's text
+	 *
+	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @author    Maximilian Doerr (Cyberpower678)
+	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
+	 */
+	protected static function summarizeResponse( $response ) {
+		if ( !is_string( $response ) || trim( $response ) === '' ) return "no response body";
+		$text = trim( preg_replace( '/\s+/', ' ', html_entity_decode( preg_replace( '/<[^>]*>/', ' ', $response ) ) ) );
+
+		return mb_strlen( $text ) > 200 ? mb_substr( $text, 0, 200 ) . "..." : $text;
 	}
 
 	/**
