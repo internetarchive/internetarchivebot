@@ -2614,6 +2614,12 @@ class Parser {
 			if ( isset( $match[1] ) ) {
 				$returnArray['fragment'] = $match[1];
 			} else $returnArray['fragment'] = null;
+			// When an archive is used as the URL, its fragment is only left in the URL as written.
+			if ( $returnArray['is_archive'] === true && empty( $returnArray['fragment'] ) &&
+			    !empty( $returnArray['original_url'] ) ) {
+				$parts = $this->deadCheck->parseURL( $returnArray['original_url'] );
+				if ( !empty( $parts['fragment'] ) ) $returnArray['fragment'] = $parts['fragment'];
+			}
 			if ( isset( $returnArray['archive_url'] ) ) {
 				$parts = $this->deadCheck->parseURL( $returnArray['archive_url'] );
 				if ( isset( $parts['fragment'] ) ) {
