@@ -355,23 +355,20 @@ class Parser {
 					) {
 						// Populate URLs that need we need to retrieve an archive for
 						if ( $i == 1 && $this->commObject->config['tag_only'] == 0 ) {
-							if ( $reference === false ) {
-								$toFetch[$tid] = [
-									$link['url'], ( $this->commObject->config['archive_by_accessdate'] == 1 ?
-										( $link['access_time'] != "x" ? $link['access_time'] : null ) : null )
-								];
-							} else {
-								$toFetch["$tid:$id"] = [
+							// A source that already has a working snapshot of its own URL keeps it, even when only its
+							// formatting needs fixing.  It isn't looked up again, so a different snapshot can't replace it.
+							if ( !$this->hasUsableArchive( $link ) ) {
+								$toFetch[$reference === false ? $tid : "$tid:$id"] = [
 									$link['url'], ( $this->commObject->config['archive_by_accessdate'] == 1 ?
 										( $link['access_time'] != "x" ? $link['access_time'] : null ) : null )
 								];
 							}
 						} elseif ( $i == 2 ) {
-							// Do actual work
+							// Do actual work.  Sources that weren't looked up fall back to the archive they already have.
 							$temp = false;
 							if ( $this->commObject->config['tag_only'] == 0 &&
-							    ( ( ( ( $reference === false && ( $temp = $fetchResponse[$tid] ) !== false ) ||
-							          ( $reference === true && ( $temp = $fetchResponse["$tid:$id"] ) !== false ) ) &&
+							    ( ( ( ( $reference === false && ( $temp = $fetchResponse[$tid] ?? false ) !== false ) ||
+							          ( $reference === true && ( $temp = $fetchResponse["$tid:$id"] ?? false ) !== false ) ) &&
 							        !is_null( $temp ) ) || ( $temp === false && !empty( $link['archive_url'] ) &&
 							                                 API::isArchive( $link['archive_url'], $temp
 							                                 ) &&
@@ -4131,6 +4128,30 @@ class Parser {
 		}
 
 		return $counts;
+	}
+
+	/**
+	 * Whether a link already has a working snapshot of its own URL.  Such a link keeps its snapshot instead of
+	 * getting a different one from an archive lookup.
+	 *
+	 * @param array $link Link being analyzed
+	 *
+	 * @access    protected
+	 * @return bool
+	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
+	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @author    Maximilian Doerr (Cyberpower678)
+	 */
+	protected function hasUsableArchive( $link ) {
+		if ( isset( $link['invalid_archive'] ) || isset( $link['archive_mismatch'] ) ) return false;
+		if ( empty( $link['archive_url'] ) || $link['archive_url'] == "x" ) return false;
+		$archive = [];
+		if ( !API::isArchive( $link['archive_url'], $archive ) || isset( $archive['invalid_archive'] ) ||
+		    empty( $archive['url'] ) ) return false;
+
+		// The snapshot has to be of the link's own URL.  http and https count as the same.
+		return preg_replace( '/^https?:\/\//i', '', $archive['url'] ) ===
+		       preg_replace( '/^https?:\/\//i', '', $link['url'] );
 	}
 
 	/**
