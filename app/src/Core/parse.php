@@ -4225,7 +4225,9 @@ class Parser {
 				}
 
 				if ( !isset( $link['template_url'] ) ) {
-					$link['newdata']['link_template']['parameters'][$map['params'][$paramIndex]] = $link['url'];
+					// The stored URL has no fragment, so put the one from the citation back.
+					$link['newdata']['link_template']['parameters'][$map['params'][$paramIndex]] =
+						$link['url'] . ( !empty( $link['fragment'] ) ? "#" . $link['fragment'] : "" );
 				} else {
 					$link['newdata']['link_template']['parameters'][$map['params'][$paramIndex]] =
 						$link['template_url'];
