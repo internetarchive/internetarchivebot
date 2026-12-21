@@ -26,6 +26,18 @@ jobs:
           find . -name '*.php' -not -path './vendor/*' -not -path './tools/lint/vendor/*' -print0
           | xargs -0 -n 1 -P 4 php -l -d display_errors=1 > /dev/null
 
+      - name: Check Telugu month normalization compatibility
+        run: php tests/localization-nfc.php
+
+  unicode:
+    name: UTF-8 and NFC check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tracked text encoding and normalization
+        run: python3 tools/lint/check-unicode.py
+
   phpcs:
     name: Wikimedia coding conventions
     runs-on: ubuntu-latest

@@ -359,7 +359,8 @@ class IABotLocalization {
 			$locales = array_flip( $locales );
 			// Continue to recognize month spellings used in earlier bot edits.
 			$locales += [
-				"జూలై" => "July",
+				// Preserve the decomposed July spelling without storing non-NFC text in this file.
+				"జూల\u{0C46}\u{0C56}" => "July",
 				"సెప్టెంబర్" => "September",
 				"అక్టోబర్" => "October",
 				"నవంబర్" => "November",

@@ -4955,7 +4955,7 @@ class API {
 			/*
 			 * Normalize the GUID once, regardless of which URL form supplied it.
 			 *
-			 * Historical unhyphenated 9–11-character GUIDs retain their exact
+			 * Historical unhyphenated 9-11-character GUIDs retain their exact
 			 * case. Other forms are uppercased and grouped from the right in
 			 * four-character segments.
 			 */
