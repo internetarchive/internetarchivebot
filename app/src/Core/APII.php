@@ -355,7 +355,11 @@ class API {
 			$parseData =
 				json_decode( self::makeHTTPRequest( API, $queryArray, true, true, [], [], $metricsArray ), true );
 			if ( !empty( $parseData['error']['code'] ) && $parseData['error']['code'] == "toomanyvalues" ) {
-				$limit = $parseData['error']['limit'];
+				$limit = filter_var( $parseData['error']['limit'] ?? null, FILTER_VALIDATE_INT );
+				if ( $limit < 1 || $limit >= count( $batch ) ) {
+					$unhandledObjects = $objects;
+					break;
+				}
 				$batch = array_slice( $objects, 0, $limit );
 				continue;
 			}
@@ -1700,6 +1704,7 @@ class API {
 	 */
 	public static function getAllArticles( $limit, array $resume, $namespace = 0 ) {
 		$returnArray = [];
+		$seen = [];
 		while ( true ) {
 			$params = [
 				'action' => 'query',
@@ -1726,9 +1731,10 @@ class API {
 			];
 			$data = self::makeHTTPRequest( API, $params, false, true, [], [], $metricsArray );
 			$data = json_decode( $data, true );
+			if ( !is_array( $data['query']['allpages'] ?? null ) ) return false;
 			$returnArray = array_merge( $returnArray, $data['query']['allpages'] );
 			if ( isset( $data['continue'] ) ) {
-				$resume = $data['continue'];
+				if ( !self::advanceContinuation( $resume, $data['continue'], $seen ) ) return false;
 			} else {
 				$resume = [];
 				break;
@@ -1737,6 +1743,19 @@ class API {
 		}
 
 		return [ $returnArray, $resume ];
+	}
+
+	private static function advanceContinuation( &$resume, $next, &$seen ) {
+		if ( !is_array( $next ) || !$next || count( $seen ) >= 10000 ) return false;
+		foreach ( $next as $value ) {
+			if ( !is_scalar( $value ) ) return false;
+		}
+		ksort( $next );
+		$key = json_encode( $next );
+		if ( $key === false || isset( $seen[$key] ) || $resume == $next ) return false;
+		$seen[$key] = true;
+		$resume = $next;
+		return true;
 	}
 
 	/**
@@ -2108,6 +2127,7 @@ class API {
 	public static function getTaggedArticles( &$titles, $limit, array $resume ) {
 		$returnArray = [];
 		foreach ( array_chunk( $titles, self::getTitlesLimit(), true ) as $cutTitles ) {
+			$seen = [];
 			while ( true ) {
 				$params = [
 					'action' => 'query',
@@ -2133,6 +2153,7 @@ class API {
 				];
 				$data = self::makeHTTPRequest( API, $params, false, true, [], [], $metricsArray );
 				$data = json_decode( $data, true );
+				if ( !is_array( $data['query']['pages'] ?? null ) ) return false;
 				if ( !empty( $data['query']['pages'] ) ) {
 					foreach ( $data['query']['pages'] as $template ) {
 						if ( isset( $template['transcludedin'] ) ) {
@@ -2142,7 +2163,7 @@ class API {
 					}
 				}
 				if ( isset( $data['continue'] ) ) {
-					$resume = $data['continue'];
+					if ( !self::advanceContinuation( $resume, $data['continue'], $seen ) ) return false;
 				} else {
 					$resume = [];
 					$titles = array_slice( $titles, self::getTitlesLimit() );
@@ -2180,6 +2201,7 @@ class API {
 			if ( in_array( $title, self::$categories, true ) ) continue;
 			self::$categories[] = $title;
 			$subcategories = [];
+			$seen = [];
 			while ( true ) {
 				$params = [
 					'action' => 'query',
@@ -2220,7 +2242,7 @@ class API {
 				// Past the caller's limit the list can only be rejected, so stop fetching.
 				if ( $limit !== false && count( self::$categoryPages ) > $limit ) break 2;
 				if ( isset( $data['continue'] ) ) {
-					$resume = $data['continue'];
+					if ( !self::advanceContinuation( $resume, $data['continue'], $seen ) ) return false;
 				} else {
 					$resume = [];
 					break;
@@ -2500,7 +2522,11 @@ class API {
 				}
 			}
 			if ( $id != "ref_tags" ) {
+				$visited = [];
 				do {
+					$marray = array_values( array_diff( $marray, $visited ) );
+					if ( !$marray ) break;
+					$visited = array_merge( $visited, $marray );
 					$redirects = API::getRedirects( $marray );
 					$marray = [];
 					foreach ( $redirects as $tag ) {
@@ -2511,7 +2537,11 @@ class API {
 					}
 				} while ( !empty( $redirects ) );
 			} else {
+				$visited = [];
 				do {
+					$marray1 = array_values( array_diff( $marray1, $visited ) );
+					if ( !$marray1 ) break;
+					$visited = array_merge( $visited, $marray1 );
 					$redirects = API::getRedirects( $marray1 );
 					$marray1 = [];
 					foreach ( $redirects as $tag ) {
@@ -2523,7 +2553,11 @@ class API {
 						);
 					}
 				} while ( !empty( $redirects ) );
+				$visited = [];
 				do {
+					$marray2 = array_values( array_diff( $marray2, $visited ) );
+					if ( !$marray2 ) break;
+					$visited = array_merge( $visited, $marray2 );
 					$redirects = API::getRedirects( $marray2 );
 					$marray2 = [];
 					foreach ( $redirects as $tag ) {
@@ -2566,6 +2600,7 @@ class API {
 		$returnArray = [];
 		$resume = [];
 		foreach ( array_chunk( $titles, self::getTitlesLimit(), true ) as $cutTitles ) {
+			$seen = [];
 			while ( true ) {
 				$params = [
 					'action' => 'query',
@@ -2604,7 +2639,7 @@ class API {
 					}
 				}
 				if ( isset( $data['continue'] ) ) {
-					$resume = $data['continue'];
+					if ( !self::advanceContinuation( $resume, $data['continue'], $seen ) ) return [];
 				} else {
 					$resume = [];
 					$titles = array_slice( $titles, self::getTitlesLimit() );
@@ -2847,6 +2882,7 @@ class API {
 	public static function getPageHistory( $page ) {
 		$returnArray = [];
 		$resume = [];
+		$seen = [];
 		while ( count( $returnArray ) < 50000 ) {
 			$params = [
 				'action' => 'query',
@@ -2882,7 +2918,7 @@ class API {
 				}
 			}
 			if ( isset( $data['continue'] ) ) {
-				$resume = $data['continue'];
+				if ( !self::advanceContinuation( $resume, $data['continue'], $seen ) ) return [];
 			} else {
 				$resume = [];
 				break;

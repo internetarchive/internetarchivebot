@@ -281,7 +281,7 @@ class DB {
 			if ( $response === false ) {
 				if ( self::getError() == 2006 ) {
 					self::reconnect();
-					$response = self::query( $query, $multi );
+					$response = mysqli_query( self::$db, $query );
 				} else {
 					echo "MySQL Error on query: $query\n";
 					echo "ERROR " . self::getError() . ": " . self::getError( true ) . "\n";
