@@ -3691,6 +3691,11 @@ class API {
 	 * Archives normalize URLs before matching captures, so differences in scheme, a leading www., default ports,
 	 * letter case, percent-encoding, trailing slashes, fragments, and query parameter order are ignored.
 	 *
+	 * Warning: This deliberately permissive comparison can accept different pages.
+	 * For example, /Article and /article compare equal, and decoding before parsing
+	 * can turn an encoded ampersand in a value into a query parameter separator.
+	 * A match alone cannot establish that the snapshot contains the cited content.
+	 *
 	 * @param string $snapshotURL The original URL recorded with the snapshot
 	 * @param string $url The URL being cited
 	 *

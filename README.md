@@ -25,6 +25,11 @@ IABot has a suite of functions it can do when it analyzes a page. Since the aim 
 * Convert existing archive URLs to their long form if enabled.
 * Fix improper usages of archive templates, or mis-formatted URLs.
 
+**Reviewing archived links** — IABot allows URL differences that often result from archiving.
+On some sites, paths such as `/Article` and `/article` lead to different pages even though
+IABot treats them as a match. When reviewing a repair, check that the archived page contains
+the cited material.
+
 IABot's functions are in several different classes, based on the functions they do. Communication-related functions and wiki configuration values, are stored in the API class. DB related functions in the DB class, miscellaneous core functions in a static Core class, dead link checking functions in a CheckIfDead class, thread engine in Thread class, and the global and wiki-specific parsing functions in an abstract Parser class. While all but the last functions can run uniformly on all wikis, the Parser class requires a class extension due to its abstract nature. The class extensions contain the functions that allow the bot to operate properly on a given wiki, with its given rules. When the bot starts up, it will attempt to load the proper extension of the Parser class and initialize that as its parsing class.
 
 # Installation
