@@ -2683,6 +2683,14 @@ class API {
 		return $returnArray;
 	}
 
+	/** Retrieve one batch of revision content for an access date lookup. */
+	protected function fetchRevisionBatch( $params, $metricsArray ) {
+		if ( IAVERBOSE ) echo "Making query " . http_build_query( $params ) . "\n";
+		$data = self::makeHTTPRequest( API, $params, false, true, [], [], $metricsArray );
+
+		return json_decode( $data, true );
+	}
+
 	/**
 	 * Get the revision IDs of a page
 	 *
@@ -6068,8 +6076,6 @@ class API {
 				'rvendid' => $this->history[$bounds['upper']]['revid'],
 				'titles' => $this->page
 			];
-			$get = http_build_query( $params );
-			if ( IAVERBOSE ) echo "Making query $get\n";
 			$metricsArray = [
 				'name' => WIKIFARM,
 				'group_fields' => [
@@ -6081,34 +6087,43 @@ class API {
 				'aggregation_fields' => [
 				]
 			];
-			$data = self::makeHTTPRequest( API, $params, false, true, [], [], $metricsArray );
-			$data = json_decode( $data, true );
-			// Another error check
-			$revisions = null;
-			if ( isset( $data['query']['pages'] ) ) {
-				foreach ( $data['query']['pages'] as $template ) {
-					if ( isset( $template['revisions'] ) ) {
-						$revisions = $template['revisions'];
-					} else $revisions = null;
-				}
-			} else $revisions = null;
-			// Run through each URL from within the range group.
+			$pending = [];
 			foreach ( $processArray as $tid2 => $tmp ) {
-				if ( $tmp['useQuery'] !== $tid ) continue;
-				if ( is_null( $revisions ) ) {
-					continue;
-				}
-				$time = null;
-				foreach ( $revisions as $revision ) {
-					if ( !isset( $revision['slots']['main']['*'], $revision['timestamp'] ) ) continue;
-					if ( preg_match( $urlPatterns[$tid2], $revision['slots']['main']['*'] ) === 1 ) {
-						$time = strtotime( $revision['timestamp'] ) ?: null;
-						break;
+				if ( $tmp['useQuery'] === $tid ) $pending[$tid2] = $urlPatterns[$tid2];
+			}
+			$resume = [];
+			$seen = [];
+			do {
+				$data = $this->fetchRevisionBatch( $params + $resume, $metricsArray );
+				if ( !is_array( $data ) || isset( $data['error'] ) ) break;
+				$pages = $data['query']['pages'] ?? [];
+				if ( !is_array( $pages ) ) break;
+				foreach ( $pages as $page ) {
+					if ( !is_array( $page['revisions'] ?? null ) ) continue;
+					foreach ( $page['revisions'] as $revision ) {
+						$text = $revision['slots']['main']['*'] ?? null;
+						if ( !is_string( $text ) || !is_string( $revision['timestamp'] ?? null ) ) continue;
+						$timestamp = strtotime( $revision['timestamp'] );
+						if ( $timestamp === false ) continue;
+						foreach ( $pending as $id => $pattern ) {
+							if ( preg_match( $pattern, $text ) === 1 ) {
+								$returnArray[$id] = $timestamp;
+								unset( $pending[$id] );
+							}
+						}
+						if ( !$pending ) break 2;
 					}
 				}
-				// We have the timestamp of the URL's addition.
-				$returnArray[$tid2] = $time;
-			}
+				$resume = $data['continue'] ?? [];
+				if ( !is_array( $resume ) || !$resume || count( $seen ) >= 10000 ) break;
+				foreach ( $resume as $value ) {
+					if ( !is_string( $value ) && !is_int( $value ) ) break 2;
+				}
+				ksort( $resume );
+				$key = json_encode( $resume );
+				if ( $key === false || isset( $seen[$key] ) ) break;
+				$seen[$key] = true;
+			} while ( $pending );
 		}
 
 		return $returnArray;
