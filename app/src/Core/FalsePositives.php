@@ -79,28 +79,7 @@ class FalsePositives {
 					if ( !is_numeric( $tid ) ) continue;
 					if ( !isset( $link['newdata'] ) ) continue;
 
-					$breakout = false;
-					foreach ( $lastRevLinks as $revLink ) {
-						if ( !is_array( $revLink ) ) continue;
-						if ( $revLink['link_type'] == "reference" ) {
-							foreach ( $revLink['reference'] as $ttid => $oldLink ) {
-								if ( !is_numeric( $ttid ) ) continue;
-								if ( isset( $oldLink['ignore'] ) ) continue;
-
-								if ( $oldLink['url'] == $link['url'] ) {
-									$breakout = true;
-									break;
-								}
-							}
-						} else {
-							if ( isset( $revLink[$revLink['link_type']]['ignore'] ) ) continue;
-							if ( $revLink[$revLink['link_type']]['url'] == $link['url'] ) {
-								$oldLink = $revLink[$revLink['link_type']];
-								break;
-							}
-						}
-						if ( $breakout === true ) break;
-					}
+					$oldLink = API::findRevisionLink( $lastRevLinks, $link['url'] );
 
 					if ( is_array( $oldLink ) ) {
 						if ( API::isReverted( $oldLink, $link ) ) {
@@ -111,28 +90,7 @@ class FalsePositives {
 			} else {
 				$link = $newlink[$newlink['link_type']];
 
-				$breakout = false;
-				foreach ( $lastRevLinks as $revLink ) {
-					if ( !is_array( $revLink ) ) continue;
-					if ( $revLink['link_type'] == "reference" ) {
-						foreach ( $revLink['reference'] as $ttid => $oldLink ) {
-							if ( !is_numeric( $ttid ) ) continue;
-							if ( isset( $oldLink['ignore'] ) ) continue;
-
-							if ( $oldLink['url'] == $link['url'] ) {
-								$breakout = true;
-								break;
-							}
-						}
-					} else {
-						if ( isset( $revLink[$revLink['link_type']]['ignore'] ) ) continue;
-						if ( $revLink[$revLink['link_type']]['url'] == $link['url'] ) {
-							$oldLink = $revLink[$revLink['link_type']];
-							break;
-						}
-					}
-					if ( $breakout === true ) break;
-				}
+				$oldLink = API::findRevisionLink( $lastRevLinks, $link['url'] );
 
 				if ( is_array( $oldLink ) ) {
 					if ( API::isReverted( $oldLink, $link ) ) {
