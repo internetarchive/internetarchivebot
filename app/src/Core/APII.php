@@ -299,6 +299,37 @@ class API {
 		$this->db = new $tmp( $this );
 	}
 
+	/** Isolate a recoverable page failure and always release per-page resources. */
+	public static function analyzeWorkerPage( $title, $pageID, $config, $cached = false ) {
+		$client = null;
+		try {
+			self::enableProfiling();
+			$apiClass = APIICLASS;
+			$parserClass = PARSERCLASS;
+			$client = new $apiClass( $title, $pageID, $config, $cached );
+			$parser = new $parserClass( $client );
+			$result = $parser->analyzePage();
+			if ( !is_array( $result ) ) throw new UnexpectedValueException( 'No page statistics' );
+			return $result;
+		} catch ( Throwable $error ) {
+			error_log( "Page $pageID failed in " . basename( $error->getFile() ) . ':' .
+				$error->getLine() . ' (' . get_class( $error ) . ')' );
+			return false;
+		} finally {
+			try {
+				if ( $client !== null ) $client->closeResources();
+			} catch ( Throwable $error ) {
+				error_log( "Resource cleanup failed for page $pageID" );
+			}
+			try {
+				self::disableProfiling( $pageID, $title );
+			} catch ( Throwable $error ) {
+				self::$profiling_enabled = false;
+				error_log( "Profiler cleanup failed for page $pageID" );
+			}
+		}
+	}
+
 	/**
 	 * Retrieve the wikitext of multiple pages
 	 *

@@ -219,36 +219,32 @@ while ( true ) {
 
 		// Begin page analysis
 		foreach ( $pages as $tid => $tpage ) {
-			if ( empty( $contentBatch ) ) {
+			if ( empty( $contentBatch ) && isset( $batches[$nextIndex] ) ) {
 				$fetchTime = time();
 				$unhandledObjects = [];
 				$contentBatch = API::getBatchText( $batches[$nextIndex], 'pageid', $unhandledObjects, true,
 					$contentRevisionIDs );
 				$nextIndex++;
 			}
-			$pagesAnalyzed++;
 			$runpagecount++;
-			API::enableProfiling();
-			$tmp = APIICLASS;
-			$commObject =
-				new $tmp( $tpage['title'], $tpage['pageid'], $config,
-				          [ 'wikitext' => $contentBatch[$tpage['pageid']], 'time' => $fetchTime,
-				            'revid' => $contentRevisionIDs[$tpage['pageid']] ?? false ]
-				);
-			$tmp = PARSERCLASS;
-			$parser = new $tmp( $commObject );
-			unset( $contentBatch[$tpage['pageid']] );
-			$stats = $parser->analyzePage();
-			$commObject->closeResources();
-			$parser = $commObject = null;
-			API::disableProfiling( $tpage['pageid'], $tpage['title'] );
-			if ( $stats['pagemodified'] === true ) $pagesModified++;
-			$linksAnalyzed += $stats['linksanalyzed'];
-			$linksArchived += $stats['linksarchived'];
-			$linksFixed += $stats['linksrescued'];
-			$linksTagged += $stats['linkstagged'];
-			$waybackadded += $stats['waybacksadded'];
-			$otheradded += $stats['othersadded'];
+			$pageID = $tpage['pageid'];
+			$cached = isset( $contentBatch[$pageID] ) && is_string( $contentBatch[$pageID] ) ? [
+				'wikitext' => $contentBatch[$pageID], 'time' => $fetchTime,
+				'revid' => $contentRevisionIDs[$pageID] ?? false
+			] : false;
+			unset( $contentBatch[$pageID] );
+			$stats = API::analyzeWorkerPage( $tpage['title'], $pageID, $config, $cached );
+			// Failed attempts still count toward the run limit, but not the analysis totals.
+			if ( $stats !== false ) {
+				$pagesAnalyzed++;
+				if ( $stats['pagemodified'] === true ) $pagesModified++;
+				$linksAnalyzed += $stats['linksanalyzed'];
+				$linksArchived += $stats['linksarchived'];
+				$linksFixed += $stats['linksrescued'];
+				$linksTagged += $stats['linkstagged'];
+				$waybackadded += $stats['waybacksadded'];
+				$otheradded += $stats['othersadded'];
+			}
 
 			if ( DEBUG === false || LIMITEDRUN === true ) DB::setCheckpoint( [
 				                                                                'stats' => serialize( [

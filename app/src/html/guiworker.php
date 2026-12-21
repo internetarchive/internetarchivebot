@@ -302,26 +302,22 @@ while ( true ) {
 			exit( 4 );
 		}
 
-		API::enableProfiling();
-		$tmp = APIICLASS;
-		$commObject = new $tmp( $tpage['title'], $pageID, $config );
-		$tmp = PARSERCLASS;
-		$parser = new $tmp( $commObject );
-		$stats = $parser->analyzePage();
-		$commObject->closeResources();
-		$parser = $commObject = null;
-		API::disableProfiling( $pageID, $tpage['title'] );
+		$stats = API::analyzeWorkerPage( $tpage['title'], $pageID, $config );
+		if ( $stats === false ) {
+			$page['status'] = "skipped";
+			$stats = [ 'revid' => 0 ];
+		} else {
+			$page['status'] = "complete";
 
-		$page['status'] = "complete";
-
-		if ( $stats['pagemodified'] === true ) $runStats['pagesModified']++;
-		$runStats['pagesanalyzed']++;
-		$runStats['linksanalyzed'] += $stats['linksanalyzed'];
-		$runStats['linksarchived'] += $stats['linksarchived'];
-		$runStats['linksrescued'] += $stats['linksrescued'];
-		$runStats['linkstagged'] += $stats['linkstagged'];
-		$runStats['waybacksadded'] += $stats['waybacksadded'];
-		$runStats['othersadded'] += $stats['othersadded'];
+			if ( $stats['pagemodified'] === true ) $runStats['pagesModified']++;
+			$runStats['pagesanalyzed']++;
+			$runStats['linksanalyzed'] += $stats['linksanalyzed'];
+			$runStats['linksarchived'] += $stats['linksarchived'];
+			$runStats['linksrescued'] += $stats['linksrescued'];
+			$runStats['linkstagged'] += $stats['linkstagged'];
+			$runStats['waybacksadded'] += $stats['waybacksadded'];
+			$runStats['othersadded'] += $stats['othersadded'];
+		}
 
 		$updateSQL =
 			"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueue SET `status_timestamp` = CURRENT_TIMESTAMP, `queue_status` = @status := `queue_status`, `assigned_worker` = '" .
