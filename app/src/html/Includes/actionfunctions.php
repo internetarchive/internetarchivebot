@@ -2979,7 +2979,6 @@ function changeConfiguration() {
 					case "archive_alive":
 					case "convert_archives":
 					case "convert_archives_encoding":
-					case "leave_archive_urls":
 					case "convert_to_cites":
 					case "tag_cites":
 						if ( !isset( $loadedArguments[$key] ) ) {
@@ -2989,6 +2988,10 @@ function changeConfiguration() {
 
 							return false;
 						}
+						break;
+					case "leave_archive_urls":
+						// This setting came later, so a form or API client that doesn't send it means "no".
+						if ( !isset( $loadedArguments[$key] ) ) $loadedArguments[$key] = 0;
 						break;
 					case "rate_limit":
 						$loadedArguments[$key] = 0;

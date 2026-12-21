@@ -1243,7 +1243,9 @@ class API {
 		$isDefined = true;
 		foreach ( $config as $name => $defaultValue ) {
 			if ( !isset( $configDB[$name] ) ) {
-				if ( !in_array( $name, [ 'ref_bounds', 'rate_limit' ] ) ) $isDefined = false;
+				// Settings added after wikis were set up fall back to their default, so a wiki that hasn't saved one yet
+				// still counts as set up.
+				if ( !in_array( $name, [ 'ref_bounds', 'rate_limit', 'leave_archive_urls' ] ) ) $isDefined = false;
 				$configDB[$name] = $config[$name];
 			}
 		}
