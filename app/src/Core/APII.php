@@ -2842,6 +2842,7 @@ class API {
 	 */
 	public function getRevertingUser( $newlink, $oldLinks, $lastID ) {
 		if ( empty( $this->history ) ) $this->history = self::getPageHistory( $this->page );
+		if ( !isset( $oldLinks[$lastID] ) ) return false;
 		foreach ( $oldLinks as $revID => $links ) {
 			$links = $links->get( true );
 			if ( $lastID >= $revID ) continue;
@@ -2849,26 +2850,7 @@ class API {
 				foreach ( $newlink['reference'] as $tid => $link ) {
 					if ( !is_numeric( $tid ) ) continue;
 					if ( !isset( $link['newdata'] ) ) continue;
-					$breakout = false;
-					foreach ( $links as $revLink ) {
-						if ( $revLink['link_type'] == "reference" ) {
-							foreach ( $revLink['reference'] as $ttid => $oldLink ) {
-								if ( !is_numeric( $ttid ) ) continue;
-								if ( isset( $oldLink['ignore'] ) ) continue;
-								if ( $oldLink['url'] == $link['url'] ) {
-									$breakout = true;
-									break;
-								}
-							}
-						} else {
-							if ( isset( $revLink[$revLink['link_type']]['ignore'] ) ) continue;
-							if ( $revLink[$revLink['link_type']]['url'] == $link['url'] ) {
-								$oldLink = $revLink[$revLink['link_type']];
-								break;
-							}
-						}
-						if ( $breakout === true ) break;
-					}
+					$oldLink = self::findRevisionLink( $links, $link['url'] );
 					if ( is_array( $oldLink ) && self::isReverted( $oldLinks[$lastID], $link, $oldLink ) ) {
 						foreach ( $this->history as $revision ) {
 							if ( $revision['revid'] != $revID ) continue;
@@ -2880,26 +2862,7 @@ class API {
 				}
 			} else {
 				$link = $newlink[$newlink['link_type']];
-				$breakout = false;
-				foreach ( $links as $revLink ) {
-					if ( $revLink['link_type'] == "reference" ) {
-						foreach ( $revLink['reference'] as $ttid => $oldLink ) {
-							if ( !is_numeric( $ttid ) ) continue;
-							if ( isset( $oldLink['ignore'] ) ) continue;
-							if ( $oldLink['url'] == $link['url'] ) {
-								$breakout = true;
-								break;
-							}
-						}
-					} else {
-						if ( isset( $revLink[$revLink['link_type']]['ignore'] ) ) continue;
-						if ( $revLink[$revLink['link_type']]['url'] == $link['url'] ) {
-							$oldLink = $revLink[$revLink['link_type']];
-							break;
-						}
-					}
-					if ( $breakout === true ) break;
-				}
+				$oldLink = self::findRevisionLink( $links, $link['url'] );
 				if ( is_array( $oldLink ) && self::isReverted( $oldLinks[$lastID], $link, $oldLink ) ) {
 					foreach ( $this->history as $revision ) {
 						if ( $revision['revid'] != $revID ) continue;
@@ -2912,6 +2875,25 @@ class API {
 		}
 
 		return false;
+	}
+
+	/** Locate the same URL in a parsed revision, ignoring metadata and ignored links. */
+	public static function findRevisionLink( $links, $url ) {
+		if ( !is_array( $links ) ) return null;
+		foreach ( $links as $revLink ) {
+			if ( !isset( $revLink['link_type'] ) ) continue;
+			if ( $revLink['link_type'] === "reference" ) {
+				foreach ( $revLink['reference'] ?? [] as $id => $candidate ) {
+					if ( !is_numeric( $id ) || isset( $candidate['ignore'] ) ) continue;
+					if ( isset( $candidate['url'] ) && $candidate['url'] === $url ) return $candidate;
+				}
+			} else {
+				$candidate = $revLink[$revLink['link_type']] ?? null;
+				if ( !isset( $candidate['ignore'] ) && isset( $candidate['url'] ) &&
+				    $candidate['url'] === $url ) return $candidate;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -2931,28 +2913,10 @@ class API {
 	public static function isReverted( $oldLink, $link, $intermediateRevisionLink = false ) {
 		if ( $oldLink instanceof Memory ) $oldLink = $oldLink->get( true );
 		if ( $intermediateRevisionLink !== false ) {
-			foreach ( $oldLink as $tLink ) {
-				$breakout = false;
-				if ( $tLink['link_type'] == "reference" ) {
-					foreach ( $tLink['reference'] as $tid => $refLink ) {
-						if ( !is_numeric( $tid ) ) continue;
-						if ( isset( $refLink['ignore'] ) ) continue;
-						if ( $refLink['url'] == $intermediateRevisionLink['url'] ) {
-							$oldLink = $refLink;
-							$breakout = true;
-							break;
-						}
-					}
-				} else {
-					if ( isset( $tLink[$tLink['link_type']]['ignore'] ) ) continue;
-					if ( $tLink[$tLink['link_type']]['url'] == $intermediateRevisionLink['url'] ) {
-						$oldLink = $tLink[$tLink['link_type']];
-						break;
-					}
-				}
-				if ( $breakout === true ) break;
-			}
+			if ( ( $intermediateRevisionLink['url'] ?? null ) !== $link['url'] ) return false;
+			$oldLink = self::findRevisionLink( $oldLink, $link['url'] );
 		}
+		if ( !isset( $oldLink['url'] ) || $oldLink['url'] !== $link['url'] ) return false;
 		if ( isset( $link['newdata']['has_archive'] ) && $oldLink['has_archive'] === false ) {
 			return false;
 		} elseif ( isset( $link['newdata']['archive_url'] ) &&
