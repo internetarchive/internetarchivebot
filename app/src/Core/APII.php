@@ -1845,7 +1845,10 @@ class API {
 			return false;
 		} elseif ( isset( $data['edit']['captcha'] ) ) {
 			$error = "Need CAPTCHA: This edit requires a CAPTCHA input which is not supported.";
-			echo "EDIT ERROR: The edit was unsuccessful because a CAPTCHA is required for this edit.";
+			echo "EDIT ERROR: The edit was unsuccessful because a CAPTCHA is required for this edit.\n";
+			DB::logEditFailure( $page, $text, $error );
+
+			return false;
 		} elseif ( isset( $data['edit'] ) && $data['edit']['result'] != "Success"
 		) {
 			$error = "";
