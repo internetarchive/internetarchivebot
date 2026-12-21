@@ -3519,6 +3519,23 @@ class API {
 		return empty( $error['message'] ) ? $code : "$code: {$error['message']}";
 	}
 
+	private static function waitForAvailability( $ids, $deadline ) {
+		if ( !$ids ) return [];
+		while ( hrtime( true ) < $deadline ) {
+			$rows = DB::getAvailabilityRequestIDs( $ids, true, true );
+			if ( $rows !== false ) return $rows;
+			sleep( 2 );
+		}
+		// Preserve completed work even if one request disappeared or is still pending.
+		$rows = DB::getAvailabilityRequestIDs( $ids );
+		$completed = [];
+		foreach ( $rows as $id => $row ) {
+			if ( !empty( $row['request_status'] ) ) $completed[] = $id;
+		}
+		if ( $completed ) DB::getAvailabilityRequestIDs( $completed, true, true );
+		return $rows;
+	}
+
 	/**
 	 * Run a query on the wayback API version 2
 	 *
@@ -3541,12 +3558,21 @@ class API {
 		if ( !$isMaster ) {
 			$queuedRequests = [];
 			foreach ( $post as $tid => $payload ) {
-				$queuedRequests[$tid] = DB::addAvailabilityRequest( $payload );
+				$requestID = DB::addAvailabilityRequest( $payload );
+				if ( !$requestID ) {
+					$returnArray['results'][$tid] = null;
+					$returnArray['runtime_errors'][$tid] = 'Availability request was not queued';
+					continue;
+				}
+				$queuedRequests[$tid] = $requestID;
 			}
-			while ( ( $result = DB::getAvailabilityRequestIDs( $queuedRequests, true, true ) ) === false ) {
-				sleep( 2 );
-			}
+			$result = self::waitForAvailability( $queuedRequests, hrtime( true ) + 300000000000 );
 			foreach ( $queuedRequests as $tid => $requestID ) {
+				if ( empty( $result[$requestID]['request_status'] ) ) {
+					$returnArray['results'][$tid] = null;
+					$returnArray['runtime_errors'][$tid] = 'Availability queue timed out';
+					continue;
+				}
 				// Failed requests have no response data, so key by our own tag rather than the stored one.
 				$data = isset( $result[$requestID]['response_data'] ) ?
 					unserialize( $result[$requestID]['response_data'], [ 'allowed_classes' => false ] ) : false;
