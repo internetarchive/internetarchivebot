@@ -3014,6 +3014,11 @@ class API {
 		$errorIDs = [];
 		if ( $res !== false ) {
 			foreach ( $res as $id => $result ) {
+				if ( $result['success'] === null ) {
+					$returnArray['result'][$id] = null;
+					$returnArray['errors'][$id] = $result['error'];
+					continue;
+				}
 				if ( $result['success'] === false ) {
 					if ( $result['archivable'] == 1 ) {
 						$errorIDs[] = $id;
@@ -3047,7 +3052,7 @@ class API {
 			} else {
 				$body = "While running numerous SPN2 jobs, server-side errors were encountered:\r\n";
 				foreach ( $errorIDs as $tid ) {
-					$body .= "Error running URL " . $getURLs[$id] . "\r\n";
+					$body .= "Error running URL " . $getURLs[$tid] . "\r\n";
 					$body .= "	Exception: {$res[$tid]['error']['exception']}\r\n";
 					$body .= "	Status: {$res[$tid]['error']['status_ext']}\r\n";
 					$body .= "	Job ID: {$res[$tid]['error']['job_id']}\r\n";
@@ -3084,12 +3089,14 @@ class API {
 		}
 		$jobQueueData = [];
 		$returnArray = [];
+		if ( !$urls ) return [];
 		$requestHeaders[] = "Authorization: LOW " . WAYBACKACCESSKEY . ":" . WAYBACKACCESSSECRET;
 		$requestHeaders[] = "Accept: application/json";
 		$post['capture_outlinks'] = 1;
 		$apiURL = "https://web.archive.org/save";
 		foreach ( $urls as $tid => $url ) {
 			$post['url'] = $url;
+			$returnArray[$tid] = [ 'success' => null, 'error' => 'No capture job received' ];
 			for ( $i = 0; $i <= 21; $i++ ) {
 				if ( IAVERBOSE ) echo "Posting to $apiURL\n";
 				$metricsArray = [
@@ -3104,8 +3111,15 @@ class API {
 						'batch_size' => count( $urls )
 					]
 				];
-				$data = self::makeHTTPRequest( $apiURL, $post, true, false, [], $requestHeaders, $metricsArray );
-				$data = json_decode( $data, true );
+				$data = self::makeHTTPRequest( $apiURL, $post, true, false, [], $requestHeaders, $metricsArray, 1 );
+				$data = json_decode( (string)$data, true );
+				if ( !is_array( $data ) ) break;
+				if ( !empty( $data['job_id'] ) && is_string( $data['job_id'] ) &&
+					( $data['status'] ?? null ) !== 'error' ) {
+					$jobQueueData[$tid] = $data['job_id'];
+					break;
+				}
+				if ( !is_string( $data['status_ext'] ?? null ) ) break;
 				if ( isset( $data['status'] ) ) {
 					if ( $data['status'] == "error" ) {
 						if ( $data['status_ext'] == "error:user-session-limit" ) {
@@ -3116,18 +3130,15 @@ class API {
 							switch ( $data['status_ext'] ) {
 								case "error:user-session-limit":
 								case "error:celery":
-									$returnArray['archivable'] = 1;
+									$returnArray[$tid]['archivable'] = 1;
 									break;
 								default:
-									$returnArray['archivable'] = 0;
+									$returnArray[$tid]['archivable'] = 0;
 									break;
 							}
 							break;
 						}
 					}
-				} elseif ( isset( $data['job_id'] ) ) {
-					$jobQueueData[$tid] = $data['job_id'];
-					break;
 				}
 			}
 		}
@@ -3135,24 +3146,27 @@ class API {
 		curl_setopt( self::$globalCurl_handle, CURLOPT_POST, 1 );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_URL, "$apiURL/status" );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPHEADER, $requestHeaders );
-		$post = [];
-		while ( !empty( $jobQueueData ) ) {
+		return $this->pollCaptureJobs( $jobQueueData, $returnArray, hrtime( true ) + 300000000000 );
+	}
+
+	protected function pollCaptureJobs( $jobQueueData, $returnArray, $deadline ) {
+		while ( $jobQueueData && hrtime( true ) < $deadline ) {
 			sleep( 2 );
 			foreach ( $jobQueueData as $tid => $job ) {
-
-				$post['job_id'] = $job;
-				curl_setopt( self::$globalCurl_handle, CURLOPT_POSTFIELDS, $post );
-				if ( IAVERBOSE ) echo "Posting to $apiURL/status\n";
-				$data = curl_exec( self::$globalCurl_handle );
-				$data = json_decode( $data, true );
+				$remaining = (int)( ( $deadline - hrtime( true ) ) / 1000000000 );
+				if ( $remaining < 1 ) break 2;
+				$data = $this->captureStatus( $job, $remaining );
 				if ( isset( $data['status'] ) ) {
-					if ( $data['status'] == "success" ) {
+					if ( $data['status'] === "success" ) {
+						if ( !is_scalar( $data['timestamp'] ?? null ) || !is_string( $data['original_url'] ?? null ) ||
+							strtotime( (string)$data['timestamp'] ) === false || empty( $data['original_url'] ) ) continue;
+						unset( $returnArray[$tid]['error'] );
 						$returnArray[$tid]['archive_url'] =
 							"https://web.archive.org/web/{$data['timestamp']}/{$data['original_url']}";
 						$returnArray[$tid]['archive_time'] = strtotime( $data['timestamp'] );
 						$returnArray[$tid]['success'] = true;
 						unset( $jobQueueData[$tid] );
-					} elseif ( $data['status'] == "error" ) {
+					} elseif ( $data['status'] === "error" && is_string( $data['status_ext'] ?? null ) ) {
 						$returnArray[$tid]['success'] = false;
 						$returnArray[$tid]['error'] = $data;
 						switch ( $data['status_ext'] ) {
@@ -3175,7 +3189,22 @@ class API {
 			}
 		}
 
+		foreach ( $jobQueueData as $tid => $job ) {
+			$returnArray[$tid] = [ 'success' => null, 'error' => 'Capture status timed out' ];
+		}
+
 		return $returnArray;
+	}
+
+	protected function captureStatus( $job, $remaining ) {
+		curl_setopt( self::$globalCurl_handle, CURLOPT_POSTFIELDS, [ 'job_id' => $job ] );
+		curl_setopt( self::$globalCurl_handle, CURLOPT_TIMEOUT, $remaining );
+		try {
+			$data = curl_exec( self::$globalCurl_handle );
+			return json_decode( (string)$data, true );
+		} finally {
+			curl_setopt( self::$globalCurl_handle, CURLOPT_TIMEOUT, 300 );
+		}
 	}
 
 	/**
