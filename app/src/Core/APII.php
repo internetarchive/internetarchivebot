@@ -1155,7 +1155,63 @@ class API {
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function fetchConfiguration( &$isDefined = false, $getCiteDefinitions = true, $force = false ) {
-		$config = [
+		$config = self::getDefaultConfiguration();
+		$configDB = DB::getConfiguration( WIKIPEDIA, "wikiconfig" );
+		$archiveTemplates = CiteMap::getMaps( WIKIPEDIA, $force, 'archive' );
+		if ( $getCiteDefinitions === true ) {
+			$tmp = CiteMap::getMaps( WIKIPEDIA, $force );
+			foreach ( $tmp as $key => $object ) {
+				if ( is_null( $object ) ) continue;
+				if ( !$object->isDisabled() ) $templateList[] = "{{{$key}}}";
+			}
+			unset( $tmp );
+		}
+		if ( isset( $configDB['deadlink_tags_data'] ) && !( $configDB['deadlink_tags_data'] instanceof CiteMap ) ) {
+			$configDB['deadlink_tags_data'] = CiteMap::getMaps( WIKIPEDIA, $force, 'dead' );
+		}
+		$configDB['archive_tags'] = [];
+		$configDB['sarchive_tags'] = [];
+		$configDB['aarchive_tags'] = [];
+		foreach ( $archiveTemplates as $name => $template ) {
+			$name = str_replace( " ", "_", $name );
+			$configDB['all_archives'][$name] = $template;
+			if ( isset( $configDB["darchive_$name"] ) ) {
+				$configDB['using_archives'][] = $name;
+				$configDB['archive_tags'] = array_merge( $configDB['archive_tags'], $configDB["darchive_$name"] );
+				if ( $template['templatebehavior'] == 'swallow' ) {
+					$configDB['sarchive_tags'] = array_merge( $configDB['sarchive_tags'], $configDB["darchive_$name"] );
+				} else {
+					$configDB['aarchive_tags'] = array_merge( $configDB['aarchive_tags'], $configDB["darchive_$name"] );
+				}
+			}
+		}
+		if ( !isset( $configDB['deprecated_archives'] ) ) {
+			$configDB['deprecated_archives'] = [];
+		}
+		$isDefined = empty( self::getMissingConfiguration( $configDB ) );
+		foreach ( $config as $name => $defaultValue ) {
+			if ( !isset( $configDB[$name] ) ) $configDB[$name] = $config[$name];
+		}
+		$config = $configDB;
+		// Wikis on farms that already save new links to the Wayback Machine never submit live links themselves.
+		if ( defined( 'FARMAUTOARCHIVES' ) && FARMAUTOARCHIVES ) $config['archive_alive'] = 0;
+		self::$rateLimit = $config['rate_limit'];
+		if ( self::$rateLimit == 0 ) self::$rateLimit = false;
+		if ( isset( $templateList ) ) {
+			$config['citation_tags'] = $templateList;
+		} else $config['citation_tags'] = [];
+
+		return $config;
+	}
+
+	/**
+	 * The bot's built-in value for each wiki setting.  Every key here, except those
+	 * optionalConfigurationKeys() lists, has to be stored for a wiki before the bot runs on it.
+	 *
+	 * @return array
+	 */
+	public static function getDefaultConfiguration() {
+		return [
 			'link_scan' => 0,
 			'dead_only' => 2,
 			'tag_override' => 1,
@@ -1208,57 +1264,36 @@ class API {
 			'tag_cites' => 1,
 			'rate_limit' => false
 		];
-		$configDB = DB::getConfiguration( WIKIPEDIA, "wikiconfig" );
-		$archiveTemplates = CiteMap::getMaps( WIKIPEDIA, $force, 'archive' );
-		if ( $getCiteDefinitions === true ) {
-			$tmp = CiteMap::getMaps( WIKIPEDIA, $force );
-			foreach ( $tmp as $key => $object ) {
-				if ( is_null( $object ) ) continue;
-				if ( !$object->isDisabled() ) $templateList[] = "{{{$key}}}";
-			}
-			unset( $tmp );
-		}
-		if ( isset( $configDB['deadlink_tags_data'] ) && !( $configDB['deadlink_tags_data'] instanceof CiteMap ) ) {
-			$configDB['deadlink_tags_data'] = CiteMap::getMaps( WIKIPEDIA, $force, 'dead' );
-		}
-		$configDB['archive_tags'] = [];
-		$configDB['sarchive_tags'] = [];
-		$configDB['aarchive_tags'] = [];
-		foreach ( $archiveTemplates as $name => $template ) {
-			$name = str_replace( " ", "_", $name );
-			$configDB['all_archives'][$name] = $template;
-			if ( isset( $configDB["darchive_$name"] ) ) {
-				$configDB['using_archives'][] = $name;
-				$configDB['archive_tags'] = array_merge( $configDB['archive_tags'], $configDB["darchive_$name"] );
-				if ( $template['templatebehavior'] == 'swallow' ) {
-					$configDB['sarchive_tags'] = array_merge( $configDB['sarchive_tags'], $configDB["darchive_$name"] );
-				} else {
-					$configDB['aarchive_tags'] = array_merge( $configDB['aarchive_tags'], $configDB["darchive_$name"] );
-				}
-			}
-		}
-		if ( !isset( $configDB['deprecated_archives'] ) ) {
-			$configDB['deprecated_archives'] = [];
-		}
-		$isDefined = true;
-		foreach ( $config as $name => $defaultValue ) {
-			if ( !isset( $configDB[$name] ) ) {
-				// Settings added after wikis were set up fall back to their default, so a wiki that hasn't saved one yet
-				// still counts as set up.
-				if ( !in_array( $name, [ 'ref_bounds', 'rate_limit', 'leave_archive_urls' ] ) ) $isDefined = false;
-				$configDB[$name] = $config[$name];
-			}
-		}
-		$config = $configDB;
-		// Wikis on farms that already save new links to the Wayback Machine never submit live links themselves.
-		if ( defined( 'FARMAUTOARCHIVES' ) && FARMAUTOARCHIVES ) $config['archive_alive'] = 0;
-		self::$rateLimit = $config['rate_limit'];
-		if ( self::$rateLimit == 0 ) self::$rateLimit = false;
-		if ( isset( $templateList ) ) {
-			$config['citation_tags'] = $templateList;
-		} else $config['citation_tags'] = [];
+	}
 
-		return $config;
+	/**
+	 * The wiki settings named in getDefaultConfiguration() that a wiki does not have to store.
+	 * fetchConfiguration() builds the three archive tag lists itself, from the archive templates.
+	 * Settings added after wikis were set up are listed too, so they fall back to their default instead of
+	 * making every wiki count as not set up.
+	 *
+	 * @return array
+	 */
+	public static function optionalConfigurationKeys() {
+		return [ 'ref_bounds', 'rate_limit', 'archive_tags', 'sarchive_tags', 'aarchive_tags', 'leave_archive_urls' ];
+	}
+
+	/**
+	 * The settings a wiki still has to store before the bot will run on it.
+	 *
+	 * @param array $configDB The wiki's stored settings, as DB::getConfiguration() returns them.
+	 *
+	 * @return array Names of the missing settings; empty when the wiki is set up.
+	 */
+	public static function getMissingConfiguration( $configDB ) {
+		$missing = [];
+		foreach ( self::getDefaultConfiguration() as $name => $defaultValue ) {
+			if ( !isset( $configDB[$name] ) && !in_array( $name, self::optionalConfigurationKeys() ) ) {
+				$missing[] = $name;
+			}
+		}
+
+		return $missing;
 	}
 
 	public static function isWikiClosed( $wiki ) {
@@ -2964,7 +2999,7 @@ class API {
 		$returnArray = [ 'result' => [], 'errors' => [] ];
 		foreach ( $urls as $id => $url ) {
 			// Skip over archive.org URLs
-			if ( strpos( parse_url( $url, PHP_URL_HOST ), 'archive.org' ) !== false ) {
+			if ( self::isHostOf( parse_url( $url, PHP_URL_HOST ), 'archive.org' ) ) {
 				$returnArray['result'][$id] = null;
 				continue;
 			}
@@ -3508,7 +3543,7 @@ class API {
 		// Check to see if the DB can deliver the needed information already
 		foreach ( $data as $id => $item ) {
 			// Skip over archive.org URLs
-			if ( strpos( parse_url( $item[0], PHP_URL_HOST ), 'archive.org' ) !== false ) {
+			if ( self::isHostOf( parse_url( $item[0], PHP_URL_HOST ), 'archive.org' ) ) {
 				$returnArray['result'][$id] = false;
 				$this->db->dbValues[$id]['has_archive'] = 0;
 				$this->db->dbValues[$id]['archived'] = 0;
@@ -3540,7 +3575,8 @@ class API {
 			$getURLs[$id] = "url=$url" . ( !is_null( $time ) ? "&timestamp=" . date( 'YmdHis', $time ) : "" ) .
 				"&closest=before&statuscodes=200&statuscodes=203&statuscodes=206&tag=$id";
 		}
-		$res = self::CDXQuery( $getURLs, $cdxMaster, $centralised );
+		if ( empty( $getURLs ) ) return $returnArray;
+		$res = $this->lookupArchiveSnapshots( $getURLs, $cdxMaster, $centralised );
 		if ( !empty( $res['results'] ) ) {
 			foreach ( $getURLs as $id => $post ) {
 				if ( !is_null( $res['results'][$id] ) ) {
@@ -3588,7 +3624,7 @@ class API {
 		$res = null;
 		unset( $res );
 		if ( !empty( $getURLs ) ) {
-			$res = self::CDXQuery( $getURLs, $cdxMaster, $centralised );
+			$res = $this->lookupArchiveSnapshots( $getURLs, $cdxMaster, $centralised );
 			if ( !empty( $res['results'] ) ) {
 				foreach ( $getURLs as $id => $post ) {
 					if ( isset( $res['runtime_errors'][$id] ) ) {
@@ -3646,6 +3682,11 @@ class API {
 		}
 
 		return $returnArray;
+	}
+
+	/** Look up available snapshots for the requested URLs. */
+	protected function lookupArchiveSnapshots( $urls, $cdxMaster, $centralised ) {
+		return self::CDXQuery( $urls, $cdxMaster, $centralised );
 	}
 
 	/**

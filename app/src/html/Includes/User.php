@@ -61,6 +61,7 @@ class User {
 		'viewbotqueue',
 		'viewfpreviewpage',
 		'viewmetricspage',
+		'viewwikiconfig',
 		'whitelistdomains',
 		'whitelisturls'
 	];
