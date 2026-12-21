@@ -2153,6 +2153,7 @@ class Parser {
 	                                     $toUpdate = false, $skipAhead = []
 	) {
 		$bracketOffsets = [];
+		$pageLength = strlen( $pageText );
 
 		$nestingExcluded = [ '[[', '[' ];
 
@@ -2171,8 +2172,6 @@ class Parser {
 					if ( $pos <= $skipStart || $pos <= $skipEnd ) break;
 				}
 			} else $skipStart = $skipEnd = false;
-			unset( $tOffset, $tOffset2, $conflictingBracket, $lastEnd );
-			$tOffset = $pos;
 			$conflict = [];
 			$skipString = "";
 			foreach ( $conflictingBrackets as $bracketItemSub ) {
@@ -2182,12 +2181,10 @@ class Parser {
 					$conflict[1] = $bracketItemSub;
 				}
 			}
-			do {
-				if ( isset( $tOffset ) && isset( $tOffset2 ) ) {
-					unset( $inside[$tOffset], $inside[$tOffset2] );
-					$tOffset = $tOffset2 + 1;
-
-				}
+			$searchStart = $pos;
+			while ( $searchStart <= $pageLength ) {
+				$tOffset = $searchStart;
+				unset( $tOffset2, $conflictingBracket );
 				do {
 					$this->checkParseDeadline();
 					$reset = false;
@@ -2205,7 +2202,9 @@ class Parser {
 						unset( $conflictingBracket );
 					}
 
+					if ( $tOffset > $pageLength ) break 2;
 					$tOffset = strpos( $pageText, $bracketItem[0], $tOffset );
+					if ( $tOffset === false ) break 2;
 					$skipString = "";
 
 					while ( $skipEnd !== false && $tOffset >= $skipEnd ) {
@@ -2234,7 +2233,7 @@ class Parser {
 							$reset = false;
 							$skipString = "";
 							if ( !isset( $tOffset2 ) ) {
-								$lastEnd = $tOffset2 = strpos( $pageText, $bracketItem[1], $tOffset );
+								$tOffset2 = strpos( $pageText, $bracketItem[1], $tOffset );
 							} else {
 								if ( !$moveStart ) {
 									try {
@@ -2245,10 +2244,9 @@ class Parser {
 										$tOffset2 = false;
 									}
 								}
-								if ( !isset( $lastEnd ) ) $lastEnd = $tOffset2;
 								if ( $tOffset2 === false ) {
 									$moveStart = true;
-								} else $lastEnd = $tOffset2;
+								}
 								if ( $moveStart ) {
 									$tOffset =
 										strpos( $pageText, $bracketItem[0], $tOffset + strlen( $bracketItem[0] ) );
@@ -2328,7 +2326,8 @@ class Parser {
 						} while ( $reset || $nestedOpened != $nestedClosed );
 					}
 
-					if ( $tOffset !== false && $tOffset2 !== false && !empty( $conflict ) ) {
+					if ( $tOffset === false ) break 2;
+					if ( $tOffset2 !== false && !empty( $conflict ) ) {
 						if ( $bracketItem[0] == $conflict[0][0] &&
 						    substr( $pageText, $tOffset, strlen( $conflict[0][1] ) ) == $conflict[0][1] ) {
 							$conflictingBracket = $conflict[0];
@@ -2338,21 +2337,26 @@ class Parser {
 							$conflictingBracket = $conflict[1];
 							continue;
 						} else unset( $conflictingBracket );
-					} elseif ( $tOffset && $tOffset2 === false ) {
+					} elseif ( $tOffset2 === false ) {
 						$tOffset += strlen( $bracketItem[0] );
 						$reset = true;
 					}
 
 				} while ( $reset || isset( $conflictingBracket ) );
 
-				if ( $tOffset !== false && $tOffset2 !== false ) {
+				if ( $tOffset === false || $tOffset2 === false ) break;
+				$candidate = $inside;
+				$candidate[$tOffset] = $bracketItem[0];
+				$candidate[$tOffset2] = $bracketItem[1];
+				if ( $this->parseValidateOffsets( $candidate, $brackets, $exclude ) ) {
 					$bracketOffsets[$bracketItem[0]] = $tOffset;
 					$bracketOffsets[$bracketItem[1]] = $tOffset2;
-					$inside[$tOffset] = $bracketItem[0];
-					$inside[$tOffset2] = $bracketItem[1];
+					$inside = $candidate;
+					break;
 				}
-
-			} while ( !$this->parseValidateOffsets( $inside, $brackets, $exclude ) );
+				// Keep the prior offsets intact and try the next candidate.
+				$searchStart = max( $searchStart, $tOffset2 ) + 1;
+			}
 		}
 
 		return $bracketOffsets;
