@@ -610,10 +610,32 @@ class API {
 	private static function makeHTTPRequest( $url, $query = [], $usePOST = false, $useOAuth = true, $keys = [],
 		$headers = [], $metricsArray = false, $maxAttempts = 0
 	) {
+		$metricsArray = $metricsArray ?: [];
+		$limit = $maxAttempts > 0 ? $maxAttempts : 3;
+		for ( $attempt = 1; $attempt <= $limit; $attempt++ ) {
+			$metricsArray['aggregation_fields']['ra'] = $attempt;
+			$delay = null;
+			$data = self::requestOnce( $url, $query, $usePOST, $useOAuth, $keys, $headers, $metricsArray, $delay );
+			if ( $delay === null ) return $data;
+			if ( $attempt < $limit ) sleep( $delay );
+		}
+		return null;
+	}
+
+	private static function retryDelay( $code, $retryAfter ) {
+		if ( $code == 429 ) {
+			if ( is_numeric( $retryAfter ) ) $seconds = (int)$retryAfter;
+			elseif ( is_string( $retryAfter ) && ( $time = strtotime( $retryAfter ) ) !== false ) {
+				$seconds = $time - time();
+			} else $seconds = 1;
+			return max( 1, min( $seconds, 600 ) );
+		}
+		if ( $code >= 500 || in_array( $code, [ 408, 409 ] ) ) return 1;
+		return null;
+	}
+
+	private static function requestOnce( $url, $query, $usePOST, $useOAuth, $keys, $headers, $metricsArray, &$delay ) {
 		global $accessibleWikis;
-		if ( empty( $metricsArray['aggregation_fields']['ra'] ) )
-			$metricsArray['aggregation_fields']['ra'] = 1;
-		else $metricsArray['aggregation_fields']['ra']++;
 		if ( $usePOST ) $metricsArray['group_fields']['rm'] = 'POST';
 		else $metricsArray['group_fields']['rm'] = 'GET';
 		$tmpMetrics = $metricsArray;
@@ -670,29 +692,8 @@ class API {
 		$tmpMetrics['group_fields']['wid'] = UNIQUEID;
 		if ( !( self::$metricsHandler instanceof MetricsDriver ) ) self::loadMetricsHandler();
 		self::$metricsHandler->createEntry( microtime( true ), $tmpMetrics );
-		if ( $curlData['http_code'] == 429 ) {
-			if ( $maxAttempts > 0 && (int)$metricsArray['aggregation_fields']['ra'] >= $maxAttempts ) return null;
-			if ( !empty( $curlLastHeaders['retry-after'] ) ) {
-				// Retry-After is either a number of seconds or an HTTP date.  Cap it, so a server can't stall the worker.
-				$retryAfter = $curlLastHeaders['retry-after'][0];
-				if ( is_numeric( $retryAfter ) ) $retryAfter = (int)$retryAfter;
-				elseif ( ( $retryTime = strtotime( $retryAfter ) ) !== false ) $retryAfter = $retryTime - time();
-				else $retryAfter = 1;
-				sleep( max( 1, min( $retryAfter, 600 ) ) );
-			} else sleep( 1 );
-
-			return self::makeHTTPRequest( $url, $query, $usePOST, $useOAuth, $keys, $headers, $metricsArray,
-				$maxAttempts
-			);
-		}
-		if ( $curlData['http_code'] >= 500 || in_array( $curlData['http_code'], [ 400, 408, 409 ] ) ) {
-			if ( $maxAttempts > 0 && (int)$metricsArray['aggregation_fields']['ra'] >= $maxAttempts ) return null;
-			sleep( 1 );
-
-			return self::makeHTTPRequest( $url, $query, $usePOST, $useOAuth, $keys, $headers, $metricsArray,
-				$maxAttempts
-			);
-		}
+		$delay = self::retryDelay( $curlData['http_code'], $curlLastHeaders['retry-after'][0] ?? null );
+		if ( $delay !== null ) return null;
 		if ( !empty( $curlData['redirect_url'] ) ) {
 			if ( $url == API ) {
 				echo "Config Error: The API is located elsewhere.  Updating configuration and terminating!\n";
