@@ -407,6 +407,8 @@
 	"domaininterfaceinstructions1c": "Instructions",
 	"domaininterfaceinstructions1d": "Instructions",
 	"domaininterfaceinstructions1e": "Instructions",
+	"domaininterfaceinstructions1f": "Instructions for the domain search patterns. Keep ^, $, *, and the example domains as they are.",
+	"domainsearchpatterninvalid": "An error message in a red alert box, shown when a domain search pattern is malformed. Keep ^, $, * and the example domain as they are.",
 	"domaininterfaceinstructions2": "Instructions. Submit is {{msg-wm|Iabot-submit}}.",
 	"domaininterfaceinstructions3": "Instructions",
 	"domaininterfaceinstructions3a": "Instructions",
