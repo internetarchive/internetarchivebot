@@ -492,7 +492,7 @@ class Parser {
 						if ( $links[$tid]['link_type'] == "reference" ) {
 							$makeModification = true;
 							foreach ( $links[$tid]['reference'] as $id => $link ) {
-								if ( !is_numeric( $id ) ) continue;
+								if ( !is_numeric( $id ) || !isset( $link['newdata'] ) ) continue;
 								if ( $this->isLikelyFalsePositive( "$tid:$id", $link, $modifyLink ) ) {
 									if ( $reverter !== false ) {
 										$toCheck["$tid:$id"] = $link['url'];
@@ -500,20 +500,14 @@ class Parser {
 									}
 								}
 								$makeModification = $modifyLink && $makeModification;
-								if ( $modifyLink === false ) {
-									switch ( $modifiedLinks["$tid:$id"]['type'] ) {
-										case "fix":
-										case "modifyarchive":
-										case "tagremoved":
-										case "addarchive":
-											$rescued--;
-											break;
-										case "tagged":
-											$tagged--;
-											$notrescued--;
-											break;
-									}
-									unset( $modifiedLinks["$tid:$id"] );
+							}
+							if ( !$makeModification ) {
+								// The replacement covers the whole reference. Discard all proposed edits.
+								unset( $links[$tid]['newstring'] );
+								foreach ( $links[$tid]['reference'] as $id => $link ) {
+									if ( !is_numeric( $id ) || !isset( $link['newdata'] ) ) continue;
+									$this->discardProposedEdit( "$tid:$id", $link, $modifiedLinks, $linkStats,
+									                            $rescued, $tagged, $notrescued );
 								}
 							}
 							if ( $makeModification === true ) {
@@ -527,7 +521,7 @@ class Parser {
 							                                  $makeModification
 							) ) {
 								if ( $reverter !== false ) {
-									$toCheck[$tid] = $link['url'];
+									$toCheck[$tid] = $links[$tid][$links[$tid]['link_type']]['url'];
 									$toCheckMeta[$tid] = $userData;
 								}
 							} elseif ( $makeModification === true ) {
@@ -538,19 +532,8 @@ class Parser {
 							}
 
 							if ( $makeModification === false ) {
-								switch ( $modifiedLinks["$tid:0"]['type'] ) {
-									case "fix":
-									case "modifyarchive":
-									case "tagremoved":
-									case "addarchive":
-										$rescued--;
-										break;
-									case "tagged":
-										$tagged--;
-										$notrescued--;
-										break;
-								}
-								unset( $modifiedLinks["$tid:0"] );
+								$this->discardProposedEdit( "$tid:0", $links[$tid][$links[$tid]['link_type']],
+								                            $modifiedLinks, $linkStats, $rescued, $tagged, $notrescued );
 							}
 						}
 					} else {
@@ -4490,7 +4473,8 @@ class Parser {
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
 	 */
 	public function isLikelyFalsePositive( $id, $link, &$makeModification = true ) {
-		if ( is_null( $makeModification ) ) $makeModification = true;
+		// This output belongs to the current link, even when the caller reuses the variable.
+		$makeModification = true;
 		if ( $this->commObject->db->dbValues[$id]['live_state'] == 0 &&
 		    $this->commObject->db->dbValues[$id]['paywall_status'] != 2
 		) {
@@ -4527,6 +4511,28 @@ class Parser {
 		}
 
 		return false;
+	}
+
+	/** Remove a discarded page edit from the proposed changes and statistics. */
+	protected function discardProposedEdit( $key, $link, &$modifiedLinks, &$linkStats,
+	                                         &$rescued, &$tagged, &$notrescued ) {
+		if ( !isset( $modifiedLinks[$key] ) ) return;
+		switch ( $modifiedLinks[$key]['type'] ) {
+			case "fix":
+			case "modifyarchive":
+			case "tagremoved":
+			case "addarchive":
+				$rescued--;
+				$linkStats['rescued']--;
+				break;
+			case "tagged":
+				$tagged--;
+				$linkStats['tagged']--;
+				// An existing archive can trigger a status-only edit without increasing notrescued.
+				if ( empty( $link['has_archive'] ) ) $notrescued--;
+				break;
+		}
+		unset( $modifiedLinks[$key] );
 	}
 
 	/**
