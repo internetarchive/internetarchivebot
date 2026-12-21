@@ -1403,6 +1403,15 @@ class API {
 		return $endTarget;
 	}
 
+	private static function decodeCitoidMap( $text ) {
+		if ( !is_string( $text ) ) return [];
+		$map = json_decode( $text, true );
+		if ( !is_array( $map ) ) return [];
+		return array_filter( $map, static function ( $name ) {
+			return is_string( $name ) && trim( $name, " {}\t\r\n" ) !== '';
+		} );
+	}
+
 	/**
 	 * Fetches the onwiki citoid JSON values.
 	 *
@@ -1416,7 +1425,8 @@ class API {
 	public static function retrieveCitoidDefinitions() {
 		$returnArray = [];
 		$citoidMapTypes = self::getPageText( "MediaWiki:Citoid-template-type-map.json" );
-		if ( !empty( $citoidMapTypes ) && ( $citoidMapTypes = json_decode( $citoidMapTypes, true ) ) ) {
+		$citoidMapTypes = self::decodeCitoidMap( $citoidMapTypes );
+		if ( $citoidMapTypes ) {
 			$returnArray['mapped_templates'] = $citoidMapTypes;
 			$returnArray['unique_templates'] = array_unique( $citoidMapTypes, SORT_REGULAR );
 			$templateData = self::getTemplateData( $returnArray['unique_templates'] );

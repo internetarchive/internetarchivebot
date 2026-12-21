@@ -1823,10 +1823,11 @@ class CiteMap {
 			}
 		}
 
-		if ( !empty( $toLookup ) )
-			if ( empty( $citoidData['template_data'] ) ) $citoidData['template_data'] = [];
-			$citoidData['template_data'] =
-				@array_replace( $citoidData['template_data'], API::getTemplateData( $toLookup ) );
+		if ( !empty( $toLookup ) ) {
+			$citoidData['template_data'] = array_replace(
+				$citoidData['template_data'] ?? [], API::getTemplateData( $toLookup )
+			);
+		}
 
 		$toPreload = [];
 		if ( !empty( $citoidData['template_data'] ) ) foreach ( $citoidData['template_data'] as $template => $exists ) {
