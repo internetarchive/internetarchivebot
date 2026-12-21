@@ -131,7 +131,7 @@ while ( true ) {
 			}
 		}
 
-		if ( $results['code'] == 429 ) sleep( 5 );
 	}
+	if ( $results['code'] == 429 ) sleep( 5 );
 
 }
