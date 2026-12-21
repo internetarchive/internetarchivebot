@@ -84,6 +84,11 @@ class DB {
 	 */
 	protected static $checkPoint = [];
 
+	/** Whether a normalized URL fits the global links table's VARCHAR(767). */
+	public static function canStoreURL( $url ) {
+		return is_string( $url ) && preg_match( '/^.{1,767}\z/su', $url ) === 1;
+	}
+
 	/**
 	 * Quote a MySQL identifier.
 	 *
