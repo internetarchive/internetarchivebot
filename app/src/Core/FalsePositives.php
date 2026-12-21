@@ -159,7 +159,8 @@ class FalsePositives {
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
 	 */
 	public function isLikelyFalsePositive( $id, $link, &$makeModification = true ) {
-		if ( is_null( $makeModification ) ) $makeModification = true;
+		// This output belongs to the current link, even when the caller reuses the variable.
+		$makeModification = true;
 		if ( $this->commObject->db->dbValues[$id]['live_state'] == 0 ) {
 			if ( $link['has_archive'] === true ) return false;
 			if ( $link['tagged_dead'] === true ) {
