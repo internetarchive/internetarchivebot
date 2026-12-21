@@ -5946,20 +5946,26 @@ class API {
 		}
 		if ( empty( $urls ) ) return $returnArray;
 		// Use the database to execute the search if available
-		if ( USEWIKIDB !== false && !empty( REVISIONTABLE ) && !empty( TEXTTABLE ) && ( $db = mysqli_init() ) &&
-			mysqli_real_connect( $db, WIKIHOST, WIKIUSER, WIKIPASS, WIKIDB, WIKIPORT, '', ( WIKIDBSSL ?
-				MYSQLI_CLIENT_SSL : 0 )
-			)
-		) {
-			$query = "SELECT * FROM " . DB::quoteIdentifier( DB ) . "." . REVISIONTABLE . " JOIN " . TEXTTABLE . " ON " . REVISIONTABLE . ".rev_id = "
-				. TEXTTABLE . ".old_id WHERE " . REVISIONTABLE . ".rev_page = " . $this->pageid .
-				" ORDER BY rev_id ASC;";
+		$db = false;
+		if ( USEWIKIDB !== false && !empty( REVISIONTABLE ) && !empty( TEXTTABLE ) ) {
+			$db = self::connectWikiDatabase();
+		}
+		if ( $db !== false ) {
+			$query = self::revisionHistoryQuery( $this->pageid );
 			if ( IAVERBOSE ) echo "Making query: $query\n";
-			$res = mysqli_query( $db, $query, MYSQLI_USE_RESULT );
-			while ( $row = mysqli_fetch_assoc( $res ) ) {
+			try {
+				$res = mysqli_query( $db, $query, MYSQLI_USE_RESULT );
+			} catch ( mysqli_sql_exception $e ) {
+				// Strict mysqli reports query failures as exceptions. Fall back to the API in either mode.
+				$res = false;
+			}
+			while ( $res !== false && ( $row = mysqli_fetch_assoc( $res ) ) ) {
 				$flags = explode( ',', $row['old_flags'] );
+				// Unreadable earlier revisions make later matches unreliable. Ask the API for the remaining URLs.
+				if ( in_array( 'external', $flags, true ) ) break;
 				if ( in_array( 'gzip', $flags ) ) {
-					$text = gzinflate( $row['old_text'] );
+					$text = @gzinflate( $row['old_text'] );
+					if ( $text === false ) break;
 				} else {
 					$text = $row['old_text'];
 				}
@@ -5973,7 +5979,7 @@ class API {
 					}
 				}
 			}
-			mysqli_free_result( $res );
+			if ( $res !== false ) mysqli_free_result( $res );
 			unset( $res );
 			mysqli_close( $db );
 			if ( empty( $urls ) ) {
@@ -5982,8 +5988,6 @@ class API {
 				echo "ERROR: Not all URLs were found in the revision history with the DB.  Re-attempting with API.\n";
 			}
 		} elseif ( USEWIKIDB !== false ) {
-			if ( isset( $db ) && $db instanceof mysqli ) mysqli_close( $db );
-			unset( $db );
 			echo "ERROR: Wiki database usage failed.  Defaulting to API Binary search...\n";
 		}
 		// Retrieve page history of page if not already saved.  No page text is saved.
@@ -6144,6 +6148,32 @@ class API {
 		}
 
 		return $returnArray;
+	}
+
+	/** Connect to the wiki database, leaving the API available if the connection fails. */
+	protected static function connectWikiDatabase() {
+		try {
+			$db = mysqli_init();
+			if ( !$db || !mysqli_real_connect( $db, WIKIHOST, WIKIUSER, WIKIPASS, WIKIDB, WIKIPORT, '',
+			                                  WIKIDBSSL ? MYSQLI_CLIENT_SSL : 0 ) ) return false;
+
+			return $db;
+		} catch ( mysqli_sql_exception $e ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Read the legacy revision/text schema in the selected wiki database.
+	 * Newer MediaWiki schemas use slots/content; a failed legacy query falls back to the API.
+	 */
+	protected static function revisionHistoryQuery( $pageID ) {
+		$revision = DB::quoteIdentifier( REVISIONTABLE );
+		$text = DB::quoteIdentifier( TEXTTABLE );
+
+		return "SELECT r.rev_timestamp, t.old_flags, t.old_text FROM $revision AS r " .
+			"JOIN $text AS t ON r.rev_text_id = t.old_id WHERE r.rev_page = " . (int)$pageID .
+			" ORDER BY r.rev_timestamp ASC, r.rev_id ASC";
 	}
 
 	/**
