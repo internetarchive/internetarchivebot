@@ -28,7 +28,8 @@
 					<input aria-label="{{{archiveall}}}" type="checkbox" id="archiveall"
 					       name="archiveall" {{{{archiveall}}}}> <label for="archiveall">{{{archiveall}}} ({{{optional}}})</label><br><br>
 					<input type="text" class="form-control" name="reason" id="reason"
-					       placeholder="{{{analysisreason}}}">
+					       placeholder="{{{analysisreason}}}" {{{{reasonvalueelement}}}}>
+					{{{{captchaelement}}}}
 					<input type="submit" value="{{{analyze}}}" class="btn btn-primary" id="submitdata"
 					       onclick="this.value='{{{analyzing}}}…';document.getElementById('loadingmessage').style.display='block';this.disabled=true;this.form.submit();">
 					<div id="loadingmessage" style="display:none" aria-live="assertive">

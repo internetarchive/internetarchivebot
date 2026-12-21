@@ -2146,7 +2146,8 @@ function toggleRunPage() {
 }
 
 function analyzePage( &$jsonOut = false ) {
-	global $loadedArguments, $dbObject, $userObject, $mainHTML, $modifiedLinks, $runStats, $accessibleWikis, $locales, $checkIfDead;
+	global $loadedArguments, $dbObject, $userObject, $mainHTML, $modifiedLinks, $runStats, $accessibleWikis, $locales, $checkIfDead,
+	       $editCaptcha;
 
 	if ( $jsonOut !== false ) $jsonOut['result'] = "fail";
 	if ( !validateToken( $jsonOut ) ) return false;
@@ -2295,6 +2296,13 @@ function analyzePage( &$jsonOut = false ) {
 
 	$runstart = microtime( true );
 
+	// An answer to the CAPTCHA the wiki asked for on the last try goes with this run's edit.
+	if ( isset( $loadedArguments['captchaid'], $loadedArguments['captchaword'] ) &&
+	    API::isValidCaptchaID( $loadedArguments['captchaid'] ) && is_string( $loadedArguments['captchaword'] ) &&
+	    trim( $loadedArguments['captchaword'] ) !== '' ) {
+		API::$captchaAnswer = [ 'id' => $loadedArguments['captchaid'], 'word' => trim( $loadedArguments['captchaword'] ) ];
+	}
+
 	echo "<!--\n";
 
 	if ( !API::botLogon() ) {
@@ -2328,13 +2336,27 @@ function analyzePage( &$jsonOut = false ) {
 	$runStats = $parser->analyzePage( $modifiedLinks, true, $editError );
 	$commObject->closeResources();
 	$parser = $commObject = null;
+	// An answer that wasn't used, because no edit was made, isn't kept for later.
+	API::$captchaAnswer = null;
 
 	API::disableProfiling( $page['pageid'], $page['title'] );
 
 	if ( isset( $locales[$userObject->getLanguage()] ) ) setlocale( LC_ALL, $locales[$userObject->getLanguage()] );
 
 	if ( !empty( $editError ) ) {
-		if ( $jsonOut === false ) {
+		// If the wiki wants a CAPTCHA, pass it on, so the user can answer it and run the page again.
+		$captcha = API::getEditCaptchaChallenge();
+		if ( $captcha !== false && $jsonOut === false ) {
+			$editCaptcha = $captcha;
+			$mainHTML->setMessageBox( "warning", "{{{captcharequiredheader}}}", "{{{captcharequiredmessage}}}" );
+		} elseif ( $captcha !== false ) {
+			$jsonOut['result'] = "fail";
+			$jsonOut['analyzeerror'] = "captcha";
+			$jsonOut['captcha'] = $captcha;
+			$jsonOut['errormessage'] =
+				"The wiki wants a CAPTCHA answered before it accepts this edit.  Send the same request again with " .
+				"captchaid and captchaword.";
+		} elseif ( $jsonOut === false ) {
 			$mainHTML->setMessageBox( "danger", "{{{analysepageerrorheader}}}",
 			                          str_replace( 'href="/', 'href="' . str_replace( 'w/api.php', '', API ),
 			                                       API::wikitextToHTML( $editError )

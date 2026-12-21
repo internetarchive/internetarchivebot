@@ -62,6 +62,24 @@ class API {
 	protected static $lastCurlStats = [];
 
 	/**
+	 * A CAPTCHA answer to send with the next edit, as [ 'id' => …, 'word' => … ].  It's used for one edit only.
+	 *
+	 * @var array|null
+	 * @access public
+	 * @static
+	 */
+	public static $captchaAnswer = null;
+
+	/**
+	 * The CAPTCHA the wiki asked for when it refused the last edit, as the edit API returned it.
+	 *
+	 * @var array|null
+	 * @access protected
+	 * @static
+	 */
+	protected static $lastEditCaptcha = null;
+
+	/**
 	 * A flag that determines if the profiler is enabled.
 	 *
 	 * @var resource
@@ -1683,6 +1701,10 @@ class API {
 				[ 'options' => [ 'min_range' => 1 ] ] );
 			if ( $baserevid === false ) throw new InvalidArgumentException( "Base revision ID must be a positive integer." );
 		}
+		// A CAPTCHA answer goes with this edit only, even if the edit is never sent.
+		$captchaAnswer = self::$captchaAnswer;
+		self::$captchaAnswer = null;
+		self::$lastEditCaptcha = null;
 		if ( TESTMODE ) {
 			echo $text;
 
@@ -1761,6 +1783,10 @@ class API {
 		}
 		if ( $bot ) {
 			$post['bot'] = 'yes';
+		}
+		if ( is_array( $captchaAnswer ) && isset( $captchaAnswer['id'], $captchaAnswer['word'] ) ) {
+			$post['captchaid'] = (string)$captchaAnswer['id'];
+			$post['captchaword'] = (string)$captchaAnswer['word'];
 		}
 		if ( $section == "new" ) {
 			$post['section'] = "new";
@@ -1844,6 +1870,8 @@ class API {
 
 			return false;
 		} elseif ( isset( $data['edit']['captcha'] ) ) {
+			// Keep what the wiki asked for, so a person running the bot from the interface can answer it.
+			self::$lastEditCaptcha = is_array( $data['edit']['captcha'] ) ? $data['edit']['captcha'] : null;
 			$error = "Need CAPTCHA: This edit requires a CAPTCHA input which is not supported.";
 			echo "EDIT ERROR: The edit was unsuccessful because a CAPTCHA is required for this edit.\n";
 			DB::logEditFailure( $page, $text, $error );
@@ -1876,6 +1904,61 @@ class API {
 
 			return false;
 		}
+	}
+
+	/**
+	 * Describe the CAPTCHA the wiki asked for on the last edit, so a person can answer it through the interface.
+	 * Only a CAPTCHA with an ID and either an image on the wiki or a written question can be passed on.  Others,
+	 * such as hCaptcha, only work on the wiki itself.
+	 *
+	 * @access public
+	 * @static
+	 * @return array|false 'id', 'type', and either 'url' of the image or 'question'.  False if it can't be passed on.
+	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
+	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @author    Maximilian Doerr (Cyberpower678)
+	 */
+	public static function getEditCaptchaChallenge() {
+		$captcha = self::$lastEditCaptcha;
+		if ( !is_array( $captcha ) || !isset( $captcha['id'] ) || !is_scalar( $captcha['id'] ) ) return false;
+		$id = (string)$captcha['id'];
+		if ( !self::isValidCaptchaID( $id ) ) return false;
+		$challenge = [ 'id' => $id, 'type' => ( isset( $captcha['type'] ) && is_string( $captcha['type'] ) ) ?
+			$captcha['type'] : '' ];
+		$wiki = parse_url( API );
+		if ( !empty( $captcha['url'] ) && is_string( $captcha['url'] ) ) {
+			if ( preg_match( '~^/(?!/)~', $captcha['url'] ) ) {
+				// The wiki gives a path on itself.
+				$challenge['url'] = $wiki['scheme'] . '://' . $wiki['host'] .
+				                    ( isset( $wiki['port'] ) ? ':' . $wiki['port'] : '' ) . $captcha['url'];
+			} elseif ( preg_match( '~^https?://~i', $captcha['url'] ) &&
+			           strcasecmp( (string)parse_url( $captcha['url'], PHP_URL_HOST ), $wiki['host'] ) === 0 ) {
+				$challenge['url'] = $captcha['url'];
+			} else return false;
+		} elseif ( isset( $captcha['question'] ) && is_string( $captcha['question'] ) ) {
+			// A question can contain HTML.  Only its text is passed on.
+			$question = trim( html_entity_decode( strip_tags( $captcha['question'] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			if ( $question === '' ) return false;
+			$challenge['question'] = $question;
+		} else return false;
+
+		return $challenge;
+	}
+
+	/**
+	 * Check that a CAPTCHA ID has the form the wiki gives them, before it's put into a form or sent back.
+	 *
+	 * @param string $id The CAPTCHA ID
+	 *
+	 * @access public
+	 * @static
+	 * @return bool
+	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
+	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @author    Maximilian Doerr (Cyberpower678)
+	 */
+	public static function isValidCaptchaID( $id ) {
+		return is_string( $id ) && preg_match( '/^[\w.\-]{1,128}$/', $id ) === 1;
 	}
 
 	/**

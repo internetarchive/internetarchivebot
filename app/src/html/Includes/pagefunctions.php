@@ -2679,7 +2679,7 @@ function loadDomainInterface() {
 }
 
 function loadPageAnalyser() {
-	global $mainHTML, $userObject, $runStats, $modifiedLinks, $loadedArguments, $dbObject;
+	global $mainHTML, $userObject, $runStats, $modifiedLinks, $loadedArguments, $dbObject, $editCaptcha;
 	$bodyHTML = new HTMLLoader( "pageanalysis", $userObject->getLanguage() );
 	$pageURL = "";
 	if ( !validatePermission( "analyzepage", false ) ) {
@@ -2719,6 +2719,29 @@ function loadPageAnalyser() {
 	}
 	if ( isset( $loadedArguments['restrictref'] ) && $loadedArguments['restrictref'] == "on" ) {
 		$bodyHTML->assignElement( "restrictref", "checked" );
+	}
+	if ( isset( $loadedArguments['reason'] ) && is_string( $loadedArguments['reason'] ) ) {
+		$bodyHTML->assignElement( "reasonvalueelement",
+			"value=\"" . HTMLLoader::escapeHTML( $loadedArguments['reason'] ) . "\""
+		);
+	}
+	// The wiki asked for a CAPTCHA on the last try.  Show it, so the answer goes with the next run.
+	if ( !empty( $editCaptcha ) ) {
+		$captchaText = "<div class=\"form-group\" id=\"captchaprompt\">\n";
+		if ( isset( $editCaptcha['url'] ) ) {
+			$captchaText .= "<img src=\"" . HTMLLoader::escapeURLAttribute( $editCaptcha['url'] ) .
+			                "\" alt=\"{{{captchaimagealt}}}\"><br>\n";
+		} else {
+			$captchaText .= "<p>" . HTMLLoader::escapeHTML( $editCaptcha['question'] ) . "</p>\n";
+		}
+		$captchaText .= "<label for=\"captchaword\">{{{captchaprompt}}}</label>\n";
+		$captchaText .= "<input type=\"hidden\" name=\"captchaid\" value=\"" . HTMLLoader::escapeHTML( $editCaptcha['id'] ) .
+		                "\">\n";
+		$captchaText .= "<input type=\"text\" class=\"form-control\" name=\"captchaword\" id=\"captchaword\" " .
+		                "autocomplete=\"off\" required>\n</div>\n";
+		$captchaElement = new HTMLLoader( $captchaText, $userObject->getLanguage() );
+		$captchaElement->finalize();
+		$bodyHTML->assignElement( "captchaelement", $captchaElement->getLoadedTemplate() );
 	}
 	if ( !is_null( $runStats ) ) {
 		$bodyHTML->assignElement( "timerequired", $runStats['runtime'] . " {{{seconds}}}" );

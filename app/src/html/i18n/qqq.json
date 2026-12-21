@@ -855,5 +855,9 @@
 	"archivecopy": "Used as default link text for links to archived copies of web pages",
 	"pipelinelagwarning": "Warning message",
 	"pipelinelagwarningheader": "Warning header",
-	"timeoutnotice": "Information message regarding possible timeouts"
+	"timeoutnotice": "Information message regarding possible timeouts",
+	"captcharequiredheader": "Heading shown when the wiki asks for a CAPTCHA before it accepts the edit the bot generated for the analyzed page.",
+	"captcharequiredmessage": "Shown under the heading \"CAPTCHA needed\" when the wiki asks for a CAPTCHA. The CAPTCHA and an answer box appear in the analysis form, and the user submits the form again.",
+	"captchaprompt": "Label for the text box where the user types the answer to the CAPTCHA the wiki asked for.",
+	"captchaimagealt": "Alternative text for the CAPTCHA image, which is loaded from the wiki."
 }
