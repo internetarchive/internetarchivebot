@@ -127,8 +127,19 @@ while ( true ) {
 	// Get started with the run
 	do {
 		echo "Loading updated configuration...\n";
-		$config = API::fetchConfiguration( $junk, true, true );
-		CiteMap::updateMaps();
+		try {
+			$config = API::fetchConfiguration( $junk, true, true );
+			if ( !is_array( $config ) ) throw new UnexpectedValueException( 'Invalid configuration' );
+			CiteMap::updateMaps();
+			$titlesLimit = API::getTitlesLimit();
+			if ( !is_int( $titlesLimit ) || $titlesLimit < 1 ) {
+				throw new UnexpectedValueException( 'Invalid batch limit' );
+			}
+		} catch ( Throwable $failure ) {
+			error_log( 'Scan setup failed at ' . $failure->getFile() . ':' . $failure->getLine() .
+				' (' . get_class( $failure ) . '). Preserving the last checkpoint.' );
+			return;
+		}
 
 		if ( isset( $overrideConfig ) && is_array( $overrideConfig ) ) {
 			foreach ( $overrideConfig as $variable => $value ) {
@@ -212,7 +223,7 @@ while ( true ) {
 			$batches[] = $tpage['pageid'];
 		}
 
-		$batches = array_chunk( $batches, API::getTitlesLimit() );
+		$batches = array_chunk( $batches, $titlesLimit );
 
 		$contentBatch = [];
 		$nextIndex = 0;
