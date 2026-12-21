@@ -5967,12 +5967,24 @@ class API {
 		// Do a binary sweep of the page history with all the URLs at once.  This minimizes the bandwidth and time consumed.
 		if ( IAVERBOSE ) echo "Performing binary sweep of page history via API\n";
 		if ( $range >= 100 ) {
-			for ( $stage = 2; $stage <= 16; $stage++ ) {
-				if ( IAVERBOSE ) echo "On iterative stage $stage of 16\n";
+			// Revisions whose text can't be read, because it's hidden or the wiki doesn't know the revision.
+			$unreadable = [];
+			// URLs whose last probe couldn't be read.  They get several probes in the next round.
+			$missed = [];
+			// Each round probes the middle of every range that is still wide, all in one request.  A probe that can't
+			// be read is replaced by readable revisions near it, so hidden revisions never stall the search.
+			for ( $round = 1; $round <= 48; $round++ ) {
 				$revs = [];
-				foreach ( $urls as $tid => $url ) {
-					$revs[$processArray[$tid]['needle']] = $this->history[$processArray[$tid]['needle']]['revid'];
+				$candidates = [];
+				foreach ( $processArray as $tid => $search ) {
+					if ( $search['upper'] - $search['lower'] <= 20 ) continue;
+					$candidates[$tid] = self::pickSearchNeedles( $search['lower'], $search['upper'], $unreadable,
+						isset( $missed[$tid] ) ? 4 : 1
+					);
+					foreach ( $candidates[$tid] as $needle ) $revs[$needle] = $this->history[$needle]['revid'];
 				}
+				if ( empty( $revs ) ) break;
+				if ( IAVERBOSE ) echo "On binary search round $round\n";
 				$params = [
 					'action' => 'query',
 					'prop' => 'revisions',
@@ -5997,46 +6009,51 @@ class API {
 				];
 				$data = self::makeHTTPRequest( API, $params, false, true, [], [], $metricsArray );
 				$data = json_decode( $data, true );
-				// The scan of each URL happens here
-				foreach ( $urls as $tid => $url ) {
-					// Do an error check for the proper revisions.
-					$revision = false;
-					if ( isset( $data['query']['pages'] ) ) {
-						foreach ( $data['query']['pages'] as $template ) {
-							if ( isset( $template['revisions'] ) ) {
-								foreach ( $template['revisions'] as $revision ) {
-									if ( $revision['revid'] ==
-										$this->history[$processArray[$tid]['needle']]['revid']
-									) {
-										break;
-									} else $revision = false;
-								}
-							} else $revision = false;
+				// No usable answer at all, so stop here.  The ranges found so far are still correct.
+				if ( !is_array( $data ) || !isset( $data['query'] ) ) break;
+				$texts = [];
+				$cannotRead = [];
+				if ( isset( $data['query']['pages'] ) && is_array( $data['query']['pages'] ) ) {
+					foreach ( $data['query']['pages'] as $template ) {
+						if ( !isset( $template['revisions'] ) || !is_array( $template['revisions'] ) ) continue;
+						foreach ( $template['revisions'] as $revision ) {
+							if ( !isset( $revision['revid'] ) ) continue;
+							if ( isset( $revision['slots']['main']['*'] ) ) {
+								$texts[$revision['revid']] = $revision['slots']['main']['*'];
+							} else $cannotRead[$revision['revid']] = true;
 						}
-					} else $revision = false;
-					if ( $revision === false ) {
-						continue;
-					} else {
-						// Look for the URL in the fetched revisions
-						if ( isset( $revision['slots']['main']['*'] ) ) {
-							if ( preg_match( $urlPatterns[$tid], $revision['slots']['main']['*'] ) !== 1 ) {
-								// URL not found, move needle forward half the distance of the last jump
-								$processArray[$tid]['lower'] = $processArray[$tid]['needle'] + 1;
-								$processArray[$tid]['needle'] += round( $range / ( pow( 2, $stage ) ) );
-							} else {
-								// URL found, move needle back half the distance of the last jump
-								$processArray[$tid]['upper'] = $processArray[$tid]['needle'];
-								$processArray[$tid]['needle'] -= round( $range / ( pow( 2, $stage ) ) ) - 1;
-							}
-						} else continue;
 					}
 				}
-				// If we narrowed it to a sufficiently low amount or if the needle isn't changing, why continue?
-				if ( $processArray[$tid]['upper'] - $processArray[$tid]['lower'] <= 20 ||
-					$processArray[$tid]['needle'] == $processArray[$tid]['upper'] ||
-					( $processArray[$tid]['lower'] + 1 ) == $processArray[$tid]['lower']
-				) {
-					break;
+				if ( isset( $data['query']['badrevids'] ) && is_array( $data['query']['badrevids'] ) ) {
+					foreach ( $data['query']['badrevids'] as $badRevision ) {
+						if ( isset( $badRevision['revid'] ) ) $cannotRead[$badRevision['revid']] = true;
+					}
+				}
+				// The scan of each URL happens here.  Its first readable probe, in order of preference, moves its range.
+				foreach ( $candidates as $tid => $needles ) {
+					$probe = false;
+					foreach ( $needles as $needle ) {
+						if ( isset( $texts[$revs[$needle]] ) ) {
+							$probe = $needle;
+							break;
+						}
+						// Hidden text or an unknown revision.  One the answer simply left out, because it was cut
+						// short, is asked for again.
+						if ( isset( $cannotRead[$revs[$needle]] ) ) $unreadable[$needle] = true;
+					}
+					if ( $probe === false ) {
+						$missed[$tid] = true;
+						continue;
+					}
+					unset( $missed[$tid] );
+					$processArray[$tid]['needle'] = $probe;
+					if ( preg_match( $urlPatterns[$tid], $texts[$revs[$probe]] ) !== 1 ) {
+						// Not there yet, so it was added after this revision.
+						$processArray[$tid]['lower'] = $probe + 1;
+					} else {
+						// Already there, so it was added in this revision or before it.
+						$processArray[$tid]['upper'] = $probe;
+					}
 				}
 			}
 		}
@@ -6112,6 +6129,39 @@ class API {
 		}
 
 		return $returnArray;
+	}
+
+	/**
+	 * Pick the revisions to probe next in getTimesAdded()'s binary search: the middle of the range first, then
+	 * readable revisions at growing distances from it, so a run of hidden revisions is passed in a few steps.
+	 * A probe is never the range's last revision, so every probe narrows the range.
+	 *
+	 * @param int $lower Index in the page history of the first revision that may have added the URL
+	 * @param int $upper Index in the page history of the last revision that may have added the URL
+	 * @param array $unreadable Indexes of revisions whose text can't be read, as keys
+	 * @param int $count How many revisions to pick at most
+	 *
+	 * @access protected
+	 * @static
+	 * @return array Indexes to probe, in order of preference.  Empty if no revision in the range can be read.
+	 */
+	protected static function pickSearchNeedles( $lower, $upper, $unreadable, $count = 1 ) {
+		$picked = [];
+		$middle = intdiv( $lower + $upper, 2 );
+		for ( $offset = 0; $offset < $upper - $lower && count( $picked ) < $count; $offset = $offset ? $offset * 2 : 1 ) {
+			foreach ( [ $middle + $offset, $middle - $offset ] as $needle ) {
+				if ( $needle >= $lower && $needle < $upper && !isset( $unreadable[$needle] ) &&
+				     !in_array( $needle, $picked, true ) && count( $picked ) < $count ) {
+					$picked[] = $needle;
+				}
+			}
+		}
+		// Too few of those were readable, so fill up with any readable revisions that are left.
+		for ( $needle = $lower; $needle < $upper && count( $picked ) < $count; $needle++ ) {
+			if ( !isset( $unreadable[$needle] ) && !in_array( $needle, $picked, true ) ) $picked[] = $needle;
+		}
+
+		return $picked;
 	}
 
 	/** Connect to the wiki database, leaving the API available if the connection fails. */
