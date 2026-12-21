@@ -821,7 +821,9 @@ class wikidatawikiAPI extends API {
 		curl_setopt( self::$globalCurl_handle, CURLOPT_POST, 1 );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_POSTFIELDS, $post );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_URL, API );
+		$editAttempt = 0;
 		repeatEditRequest:
+		$editAttempt++;
 		curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPHEADER, [ self::generateOAuthHeader( 'POST', API ) ] );
 		$data2 = curl_exec( self::$globalCurl_handle );
 		$data = json_decode( $data2, true );
@@ -831,7 +833,7 @@ class wikidatawikiAPI extends API {
 			$error = "{$data['error']['code']}: {$data['error']['info']}";
 			echo "EDIT ERROR: $error\n";
 			DB::logEditFailure( $qid, $text, $error );
-			if ( $data['error']['code'] == "maxlag" ) {
+			if ( self::retryLaggedEdit( $data['error']['code'] ?? null, $editAttempt ) ) {
 				sleep( 5 );
 				goto repeatEditRequest;
 			}

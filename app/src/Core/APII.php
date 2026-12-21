@@ -1826,7 +1826,9 @@ class API {
 		$data = self::makeHTTPRequest( API, $params, false, true, $keys, [], $metricsArray );
 		$data = json_decode( $data, true );
 		$post['token'] = $data['query']['tokens']['csrftoken'];
+		$editAttempt = 0;
 		repeatEditRequest:
+		$editAttempt++;
 		$metricsArray = [
 			'name' => WIKIFARM,
 			'group_fields' => [
@@ -1858,7 +1860,7 @@ class API {
 			$error .= $data['error']['info'];
 			echo "EDIT ERROR: $error\n";
 			DB::logEditFailure( $page, $text, $error );
-			if ( $data['error']['code'] == "maxlag" ) {
+			if ( self::retryLaggedEdit( $data['error']['code'] ?? null, $editAttempt ) ) {
 				sleep( 5 );
 				goto repeatEditRequest;
 			}
@@ -1908,6 +1910,10 @@ class API {
 
 			return false;
 		}
+	}
+
+	protected static function retryLaggedEdit( $code, $attempt ) {
+		return $code === 'maxlag' && $attempt < 3;
 	}
 
 	/**
