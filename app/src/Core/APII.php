@@ -1428,6 +1428,12 @@ class API {
 		return $returnArray;
 	}
 
+	private static function smallerTemplateBatch( $value, $size ) {
+		if ( !is_int( $value ) && !is_string( $value ) ) return false;
+		return filter_var( $value, FILTER_VALIDATE_INT,
+			[ 'options' => [ 'min_range' => 1, 'max_range' => $size - 1 ] ] );
+	}
+
 	/**
 	 * Fetches the templatedata JSON values.
 	 *
@@ -1476,8 +1482,11 @@ class API {
 			$data = self::makeHTTPRequest( API, $params, true, true, [], [], $metricsArray );
 			$data = json_decode( $data, true );
 			if ( !empty( $data['error']['code'] ) && $data['error']['code'] == "toomanyvalues" ) {
-				$limit = $data['error']['limit'];
-				$batch = array_slice( $toLookup, 0, $limit );
+				$limit = self::smallerTemplateBatch( $data['error']['limit'] ?? null, count( $batch ) );
+				if ( $limit === false ) {
+					error_log( 'TemplateData returned an unusable batch limit' );
+					break;
+				}
 				continue;
 			}
 			if ( !empty( $data['error']['code'] ) && $data['error']['code'] == "templatedata-corrupt" ) {
@@ -1519,7 +1528,7 @@ class API {
 		}
 		foreach ( $templates as $tid => $template ) {
 			$returnArray[$template] =
-				self::$cachedTemplateData[self::getTemplateNamespaceName() . ":{$ttemplates[$tid]}"][0];
+				self::$cachedTemplateData[self::getTemplateNamespaceName() . ":{$ttemplates[$tid]}"][0] ?? false;
 		}
 
 		return $returnArray;
