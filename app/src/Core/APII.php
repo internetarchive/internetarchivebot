@@ -3788,6 +3788,7 @@ class API {
 			self::isHostOf( $parts['host'], "archive.ph" )
 		) {
 			$resolvedData = self::resolveArchiveIsURL( $url, $force );
+			if ( empty( $resolvedData['archive_url'] ) ) return false;
 			$data['iarchive_url'] = $resolvedData['archive_url'];
 			$data['invalid_archive'] = true;
 		} elseif ( self::isHostOf( $parts['host'], "mementoweb.org" ) ) {
@@ -3796,6 +3797,7 @@ class API {
 			$resolvedData = self::resolveMegalodonURL( $url );
 		} elseif ( self::isHostOf( $parts['host'], "webcitation.org" ) ) {
 			$resolvedData = self::resolveWebCiteURL( $url, $force );
+			if ( empty( $resolvedData['archive_url'] ) ) return false;
 			$data['iarchive_url'] = $resolvedData['archive_url'];
 			$data['invalid_archive'] = true;
 		} elseif ( self::isHostOf( $parts['host'], "yorku.ca" ) ) {
@@ -3844,6 +3846,7 @@ class API {
 			$resolvedData = self::resolveLACURL( $url );
 		} elseif ( self::isHostOf( $parts['host'], "webcache.googleusercontent.com" ) ) {
 			$resolvedData = self::resolveGoogleURL( $url );
+			if ( empty( $resolvedData['archive_url'] ) ) return false;
 			$data['iarchive_url'] = $resolvedData['archive_url'];
 			$data['invalid_archive'] = true;
 		} elseif ( self::isHostOf( $parts['host'], "nla.gov.au" ) ) {
@@ -3872,6 +3875,9 @@ class API {
 				$data['invalid_archive'] = true;
 			}
 		} else return false;
+		if ( !is_array( $resolvedData ) ||
+			( isset( $resolvedData['url'] ) && !is_string( $resolvedData['url'] ) ) ||
+			( isset( $resolvedData['archive_url'] ) && !is_string( $resolvedData['archive_url'] ) ) ) return false;
 		if ( !isset( $resolvedData['archive_partially_validated'] ) ) {
 			if ( empty( $resolvedData['url'] ) ) return false;
 			if ( empty( $resolvedData['archive_url'] ) ) return false;
@@ -4190,7 +4196,10 @@ class API {
 	public static function resolveWebCiteURL( $url, $force ) {
 		$checkIfDead = new CheckIfDead();
 		$returnArray = [];
+		$visited = [];
 		webcitebegin:
+		if ( !self::acceptResolverURL( $url, $visited ) ) return [];
+		unset( $oldurl, $timestamp, $args );
 		// Try and decode the information from the URL first
 		if ( preg_match( '/\/\/(?:www\.)?webcitation.org\/(query|\S*?)\?(\S+)/i', $url, $match ) ) {
 			if ( $match[1] != "query" ) {
@@ -4200,8 +4209,10 @@ class API {
 				} else $timestamp = substr( $match[1], 0, 10 );
 			} else {
 				$args = explode( '&', $match[2] );
+				$temp = [];
 				foreach ( $args as $arg ) {
 					$arg = explode( '=', $arg, 2 );
+					if ( !isset( $arg[1] ) ) continue;
 					$temp[urldecode( $arg[0] )] = urldecode( $arg[1] );
 				}
 				$args = $temp;
@@ -4288,11 +4299,11 @@ class API {
 		if ( $webciteURL !== false ) {
 			$returnArray['archive_url'] =
 				$webciteURL . "?url=" . $checkIfDead->sanitizeURL( $returnArray['url'], true );
-		} elseif ( $webciteID !== false ) {
+		} elseif ( is_string( $webciteID ) && ( $encodedID = self::toBase( $webciteID, 62 ) ) !== '' ) {
 			$returnArray['archive_url'] =
-				"https://www.webcitation.org/" . self::toBase( $webciteID, 62 ) . "?url=" .
+				"https://www.webcitation.org/" . $encodedID . "?url=" .
 				$checkIfDead->sanitizeURL( $returnArray['url'] );
-		}
+		} else return [];
 		$returnArray['archive_host'] = "webcite";
 		$returnArray['convert_archive_url'] = true;
 		DB::accessArchiveCache( $url, $returnArray['archive_url'] );
@@ -4335,15 +4346,24 @@ class API {
 	 * @return string New base number
 	 */
 	public static function toBase( $num, $b = 62 ) {
-		$base = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-		$r = $num % $b;
-		$res = $base[$r];
-		$q = floor( $num / $b );
-		while ( $q ) {
-			$r = $q % $b;
-			$q = floor( $q / $b );
-			$res = $base[$r] . $res;
+		if ( !is_int( $b ) || $b < 2 || $b > 62 ) return '';
+		if ( is_string( $num ) ) {
+			if ( !preg_match( '/^[0-9]+$/D', $num ) ) return '';
+			$digits = ltrim( $num, '0' );
+			$num = (int)$digits;
+			if ( $digits !== '' && (string)$num !== $digits ) return '';
+		} elseif ( is_float( $num ) ) {
+			// The generator also passes whole numbers returned by floor().
+			if ( !is_finite( $num ) || $num < 0 || (float)(int)$num !== $num ) return '';
+			$num = (int)$num;
 		}
+		if ( !is_int( $num ) || $num < 0 ) return '';
+		$base = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+		$res = '';
+		do {
+			$res = $base[$num % $b] . $res;
+			$num = intdiv( $num, $b );
+		} while ( $num );
 
 		return $res;
 	}
@@ -5620,7 +5640,9 @@ class API {
 	 */
 	public static function resolveWikiwixURL( $url, $force ) {
 		$returnArray = [];
+		$visited = [];
 		wikiwixbegin:
+		if ( !self::acceptResolverURL( $url, $visited ) ) return [];
 		if ( preg_match( '/archive\.wikiwix\.com\/cache\/(\d{14})\/(.*)/i', $url, $match ) ) {
 			$returnArray['archive_url'] = $url;
 			$returnArray['url'] = $match[2];
@@ -5653,7 +5675,9 @@ class API {
 			$data = self::makeHTTPRequest( $returnArray['archive_url'], [], false, false, [], [], $metricsArray, 10 );
 			if ( $data == "can't connect db" ) return [];
 			$data = json_decode( $data, true );
-			if ( $data['status'] >= 400 ) return [];
+			if ( !is_numeric( $data['status'] ?? null ) || $data['status'] >= 400 ||
+				!is_numeric( $data['timestamp'] ?? null ) || !is_string( $data['longformurl'] ?? null ) ||
+				empty( $data['longformurl'] ) ) return [];
 			$returnArray['url'] = $match[1];
 			$returnArray['archive_time'] = $data['timestamp'];
 			$returnArray['archive_url'] = $data['longformurl'];
@@ -5664,6 +5688,13 @@ class API {
 		}
 
 		return $returnArray;
+	}
+
+	private static function acceptResolverURL( $url, &$visited ) {
+		if ( !is_string( $url ) || trim( $url ) === '' || preg_match( '/[\x00-\x1f\x7f]/', $url ) ||
+			count( $visited ) >= 5 || isset( $visited[$url] ) ) return false;
+		$visited[$url] = true;
+		return true;
 	}
 
 	/**
@@ -5681,7 +5712,10 @@ class API {
 	 */
 	public static function resolveFreezepageURL( $url, $force = false ) {
 		if ( !$force && ( $newURL = DB::accessArchiveCache( $url ) ) !== false ) {
-			$data = unserialize( $newURL, [ 'allowed_classes' => false ] );
+			if ( !is_string( $newURL ) ) return [];
+			$data = @unserialize( $newURL, [ 'allowed_classes' => false ] );
+			if ( !is_array( $data ) || !is_string( $data['url'] ?? null ) ||
+				!is_string( $data['archive_url'] ?? null ) || !is_numeric( $data['archive_time'] ?? null ) ) return [];
 			$data['fast_resolve'] = true;
 
 			return $data;
