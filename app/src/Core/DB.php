@@ -278,14 +278,13 @@ class DB {
 			} else {
 				$response = mysqli_query( self::$db, $query );
 			}
+			if ( $response === false && self::getError() == 2006 ) {
+				self::reconnect();
+				$response = mysqli_query( self::$db, $query );
+			}
 			if ( $response === false ) {
-				if ( self::getError() == 2006 ) {
-					self::reconnect();
-					$response = mysqli_query( self::$db, $query );
-				} else {
-					echo "MySQL Error on query: $query\n";
-					echo "ERROR " . self::getError() . ": " . self::getError( true ) . "\n";
-				}
+				echo "MySQL Error on query: $query\n";
+				echo "ERROR " . self::getError() . ": " . self::getError( true ) . "\n";
 			}
 		}
 		if ( $response ) {

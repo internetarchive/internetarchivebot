@@ -2639,7 +2639,7 @@ class API {
 					}
 				}
 				if ( isset( $data['continue'] ) ) {
-					if ( !self::advanceContinuation( $resume, $data['continue'], $seen ) ) return [];
+					if ( !self::advanceContinuation( $resume, $data['continue'], $seen ) ) return $returnArray;
 				} else {
 					$resume = [];
 					$titles = array_slice( $titles, self::getTitlesLimit() );
@@ -2918,7 +2918,7 @@ class API {
 				}
 			}
 			if ( isset( $data['continue'] ) ) {
-				if ( !self::advanceContinuation( $resume, $data['continue'], $seen ) ) return [];
+				if ( !self::advanceContinuation( $resume, $data['continue'], $seen ) ) return $returnArray;
 			} else {
 				$resume = [];
 				break;
