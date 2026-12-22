@@ -299,9 +299,30 @@ class API {
 		$this->db = new $tmp( $this );
 	}
 
-	/** Isolate a recoverable page failure and always release per-page resources. */
+	// Workers own their progress so a parser cannot advance it past a deferred failure.
+	private static $workerAnalysis = false;
+
+	public static function workerManagesCheckpoint() {
+		return self::$workerAnalysis;
+	}
+
+	private static function logWorkerException( $pageID, $context, Throwable $error ) {
+		// Keep arguments out of the trace: they can contain API credentials or page contents.
+		$trace = [];
+		foreach ( $error->getTrace() as $index => $frame ) {
+			$trace[] = "#$index " . ( $frame['file'] ?? '[internal function]' ) . ':' .
+				( $frame['line'] ?? '?' ) . ' ' . ( $frame['class'] ?? '' ) .
+				( $frame['type'] ?? '' ) . $frame['function'] . '()';
+		}
+		error_log( "Page $pageID $context: " . get_class( $error ) . ': ' . $error->getMessage() .
+			' in ' . $error->getFile() . ':' . $error->getLine() . "\nStack trace:\n" . implode( "\n", $trace ) );
+	}
+
+	/** Return statistics, false for normal non-analysis, or null for an exception. */
 	public static function analyzeWorkerPage( $title, $pageID, $config, $cached = false ) {
 		$client = null;
+		$previousWorkerAnalysis = self::$workerAnalysis;
+		self::$workerAnalysis = true;
 		try {
 			self::enableProfiling();
 			$apiClass = APIICLASS;
@@ -309,23 +330,24 @@ class API {
 			$client = new $apiClass( $title, $pageID, $config, $cached );
 			$parser = new $parserClass( $client );
 			$result = $parser->analyzePage();
-			if ( !is_array( $result ) ) throw new UnexpectedValueException( 'No page statistics' );
+			if ( $result !== false && !is_array( $result ) ) throw new UnexpectedValueException( 'No page statistics' );
 			return $result;
 		} catch ( Throwable $error ) {
-			error_log( "Page $pageID failed in " . basename( $error->getFile() ) . ':' .
-				$error->getLine() . ' (' . get_class( $error ) . ')' );
-			return false;
+			self::logWorkerException( $pageID, 'analysis failed', $error );
+			return null;
 		} finally {
 			try {
 				if ( $client !== null ) $client->closeResources();
 			} catch ( Throwable $error ) {
-				error_log( "Resource cleanup failed for page $pageID" );
+				self::logWorkerException( $pageID, 'resource cleanup failed', $error );
 			}
 			try {
 				self::disableProfiling( $pageID, $title );
 			} catch ( Throwable $error ) {
 				self::$profiling_enabled = false;
-				error_log( "Profiler cleanup failed for page $pageID" );
+				self::logWorkerException( $pageID, 'profiler cleanup failed', $error );
+			} finally {
+				self::$workerAnalysis = $previousWorkerAnalysis;
 			}
 		}
 	}

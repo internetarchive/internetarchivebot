@@ -235,11 +235,12 @@ class DB {
 		if ( defined( 'NOCHECKPOINT' ) ) return true;
 		if ( !( self::$db instanceof mysqli ) ) self::connectDB( false );
 		$checkpoint = self::getCheckpoint();
-		$query = "UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_checkpoints SET";
+		$assignments = [];
 		foreach ( $data as $key => $value ) {
-			$query .= " `$key`='" . mysqli_escape_string( self::$db, $value ) . "'";
+			$assignments[] = " `$key`='" . mysqli_escape_string( self::$db, $value ) . "'";
 		}
-		$query .= " WHERE checkpoint_id = {$checkpoint['checkpoint_id']};";
+		$query = "UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_checkpoints SET" .
+			implode( ',', $assignments ) . " WHERE checkpoint_id = {$checkpoint['checkpoint_id']};";
 		if ( self::query( $query ) ) {
 			self::$checkPoint = array_replace( self::$checkPoint, $data );
 
