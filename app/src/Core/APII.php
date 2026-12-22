@@ -6170,8 +6170,13 @@ class API {
 		if ( preg_match( '~^https?://~i', $url, $scheme ) ) {
 			$pattern = '(?i:https?)://' . preg_quote( substr( $url, strlen( $scheme[0] ) ), '~' );
 		}
+		// A URL may be embedded in an archive URL, so only check its end.
+		// Recognize both the HTML entity and UTF-8 bytes for a non-breaking space.
+		$space = '(?:\s|&nbsp;|\xC2\xA0)';
+		$delimiter = $space . '|[\[\]{}|<>"]';
 		// Allow fragments and trailing prose punctuation, but exclude longer paths and queries.
-		return '~(?<![a-zA-Z0-9_./%+-])' . $pattern . '(?=#|[\s\[\]{}|<>"]|\x27\x27|\x27(?=[\s\[\]{}|<>"]|$)|[.,;:!?)]*(?:\s|$))~';
+		return '~' . $pattern . '(?=#|' . $delimiter . '|\x27\x27|\x27(?=' . $delimiter .
+			   '|$)|[.,;:!?)]*(?:' . $space . '|$))~';
 	}
 
 	/**
