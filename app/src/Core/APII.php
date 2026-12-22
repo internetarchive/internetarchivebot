@@ -3207,6 +3207,18 @@ class API {
 		return $success;
 	}
 
+	private static function validAvailabilityRow( $row, $pending ) {
+		if ( !is_array( $row ) ) return false;
+		$tag = $row['tag'] ?? null;
+		if ( !( is_int( $tag ) || is_string( $tag ) ) || !isset( $pending[$tag] ) ) return false;
+		if ( !is_array( $row['archived_snapshots'] ?? null ) ) return false;
+		if ( !array_key_exists( 'closest', $row['archived_snapshots'] ) ) return true;
+		$snapshot = $row['archived_snapshots']['closest'];
+		return is_array( $snapshot ) && is_string( $snapshot['url'] ?? null ) &&
+			trim( $snapshot['url'] ) !== '' && is_string( $snapshot['timestamp'] ?? null ) &&
+			preg_match( '/^[0-9]{14}\z/', $snapshot['timestamp'] ) === 1;
+	}
+
 	/**
 	 * Checks whether the given URLs have respective archives
 	 *
@@ -3409,12 +3421,8 @@ class API {
 				$pendingCount = count( $post );
 				$results = ( is_array( $data ) && is_array( $data['results'] ?? null ) ) ? $data['results'] : [];
 				foreach ( $results as $result ) {
+					if ( !self::validAvailabilityRow( $result, $post ) ) continue;
 					$tag = $result['tag'];
-					if ( !isset( $result['archived_snapshots'] ) ) {
-						// No usable answer for this URL, so it stays queued for the next attempt.
-						$returnArray['results'][$tag] = null;
-						continue;
-					}
 					// A snapshot wins over any error.  Without one, an error means the lookup failed,
 					// so the empty answer doesn't prove there's no snapshot.
 					$lookupError = false;
@@ -3446,6 +3454,11 @@ class API {
 				if ( !empty( $post ) && count( $post ) === $pendingCount && $i < $limit ) sleep( min( $i, 10 ) );
 			}
 			$body = "";
+			// Queue workers need an entry for every pending URL. Direct callers use an empty
+			// result to detect a total failure, so only fill in omissions on partial replies.
+			if ( $centralized || !empty( $returnArray['results'] ) ) {
+				$returnArray['results'] += array_fill_keys( array_keys( $post ), null );
+			}
 			// Report URLs that never got a usable answer, even when the API responded with a 200.
 			if ( !empty( $post ) ) {
 				global $sentryDSN;
