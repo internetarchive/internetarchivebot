@@ -71,15 +71,22 @@ if ( !extension_loaded( 'mysqli' ) && !extension_loaded( 'curl' ) ) {
 		return true;
 	}
 
-	foreach ( [ 'FOLLOWLOCATION', 'URL', 'HTTPGET', 'POST', 'POSTFIELDS', 'HTTPHEADER' ] as $i => $option ) {
+	foreach ( [ 'FOLLOWLOCATION', 'URL', 'HTTPGET', 'POST', 'POSTFIELDS', 'HTTPHEADER', 'WRITEFUNCTION', 'RETURNTRANSFER' ] as $i => $option ) {
 		define( 'CURLOPT_' . $option, $i + 1 );
 	}
 
-	function curl_setopt( $handle, $option, $value ) { return true; }
+	function curl_error( $handle ) { return ''; }
+	function curl_setopt( $handle, $option, $value ) {
+		if ( $option === CURLOPT_WRITEFUNCTION ) $handle->writer = $value;
+		if ( $option === CURLOPT_RETURNTRANSFER ) unset( $handle->writer );
+		return true;
+	}
 	function curl_exec( $handle ) {
 		global $httpReplies;
 		if ( !$httpReplies ) throw new RuntimeException( 'Unexpected extra HTTP request' );
-		return json_encode( array_shift( $httpReplies ) );
+		$body = json_encode( array_shift( $httpReplies ) );
+		if ( isset( $handle->writer ) ) return ( $handle->writer )( $handle, $body ) === strlen( $body );
+		return $body;
 	}
 	function curl_getinfo( $handle ) {
 		return [ 'http_code' => 200, 'request_size' => 0, 'size_download' => 0 ];
