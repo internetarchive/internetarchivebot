@@ -315,6 +315,7 @@ require_once IABOTROOT . 'Core/FalsePositives.php';
 require_once IABOTROOT . 'Core/CiteMap.php';
 require_once IABOTROOT . 'Core/Exceptions.php';
 require_once IABOTROOT . 'Core/DBResHandler.php';
+require_once IABOTROOT . 'Core/WorkerCheckpoint.php';
 
 $wikiConfig = API::fetchConfiguration( $behaviordefined, false );
 $archiveTemplates = CiteMap::getMaps( WIKIPEDIA, false, 'archive' );

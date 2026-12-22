@@ -162,7 +162,6 @@ while ( true ) {
 		echo "User data error detected.  Possible DB fault.  Restarting...\n\n";
 		exit( 2 );
 	}
-	require_once __DIR__ . '/../Core/WorkerCheckpoint.php';
 	$runStats = WorkerCheckpoint::stats( $jobData['run_stats'], true );
 	$progressCount = $jobData['worker_finished'];
 	$progressFinal = $jobData['worker_target'];

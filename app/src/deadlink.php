@@ -69,7 +69,6 @@ if ( is_int( DB::checkpointCheckRun() ) ) {
 	sleep( DB::checkpointCheckRun() );
 }
 
-require_once __DIR__ . '/Core/WorkerCheckpoint.php';
 $runpagecount = 0;
 $lastpage = false;
 if ( !empty( DB::getCheckpoint()['checkpoint'] ) ) {
@@ -78,8 +77,7 @@ if ( !empty( DB::getCheckpoint()['checkpoint'] ) ) {
 if ( !empty( DB::getCheckpoint()['c'] ) ) {
 	$tmp = WorkerCheckpoint::batch( DB::getCheckpoint()['c'] );
 	if ( $tmp === false ) {
-		error_log( 'Invalid saved page batch. Preserving the checkpoint for recovery.' );
-		return;
+		error_log( 'Invalid saved page batch. Restarting the scan.' );
 	}
 	if ( empty( $tmp ) || ( empty( $tmp['return'] ) && empty( $tmp['pages'] ) ) ) {
 		$return = [];
@@ -105,7 +103,14 @@ while ( true ) {
 	}
 	echo "----------RUN TIMESTAMP: " . date( 'r' ) . "----------\n\n";
 	$runstart = time();
-	if ( empty( DB::getCheckpoint()['stats'] ) ) {
+	$tmp = false;
+	if ( !empty( DB::getCheckpoint()['stats'] ) ) {
+		$tmp = WorkerCheckpoint::stats( DB::getCheckpoint()['stats'] );
+		if ( $tmp === false ) {
+			error_log( 'Invalid saved statistics. Resetting run counters.' );
+		}
+	}
+	if ( $tmp === false ) {
 		$pagesAnalyzed = 0;
 		$linksAnalyzed = 0;
 		$linksFixed = 0;
@@ -115,11 +120,6 @@ while ( true ) {
 		$waybackadded = 0;
 		$otheradded = 0;
 	} else {
-		$tmp = WorkerCheckpoint::stats( DB::getCheckpoint()['stats'] );
-		if ( $tmp === false ) {
-			error_log( 'Invalid saved statistics. Preserving the checkpoint for recovery.' );
-			return;
-		}
 		$pagesAnalyzed = $tmp['pagesAnalyzed'];
 		$linksAnalyzed = $tmp['linksAnalyzed'];
 		$linksFixed = $tmp['linksFixed'];

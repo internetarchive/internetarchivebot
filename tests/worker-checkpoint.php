@@ -18,3 +18,11 @@ $batch = [ 'return' => [], 'pages' => [ [ 'title' => 'Page', 'pageid' => 1 ] ] ]
 if ( WorkerCheckpoint::batch( serialize( $batch ) ) !== $batch ) throw new RuntimeException( 'Valid batch lost' );
 $batch['return'] = 'invalid';
 if ( WorkerCheckpoint::batch( serialize( $batch ) ) !== false ) throw new RuntimeException( 'Bad resume accepted' );
+
+$stats = array_fill_keys( [ 'pagesAnalyzed', 'linksAnalyzed', 'linksFixed', 'linksTagged', 'pagesModified',
+	'linksArchived', 'waybacksAdded', 'othersAdded' ], 0 );
+$stats['runstart'] = 123;
+$stats['pagesAnalyzed'] = 7;
+if ( WorkerCheckpoint::stats( serialize( $stats ) ) !== $stats ) throw new RuntimeException( 'Valid run lost' );
+unset( $stats['runstart'] );
+if ( WorkerCheckpoint::stats( serialize( $stats ) ) !== false ) throw new RuntimeException( 'Missing run start accepted' );
