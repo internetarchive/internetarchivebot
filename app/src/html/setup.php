@@ -142,8 +142,17 @@ if ( empty( $configuration1 ) ) {
 }
 
 // Anyone who reaches the installer first could point the interface at their own OAuth and API endpoints, so it needs
-// the setup token from the config file.
-if ( empty( $setupToken ) || !isset( $_GET['token'] ) || !hash_equals( (string)$setupToken, (string)$_GET['token'] ) ) {
+// the setup token from the config file.  The token only has to be in the address once: it's remembered in the session
+// and dropped from the URL, so it doesn't stay in browser history, server logs or Referer headers.
+header( "Referrer-Policy: no-referrer" );
+if ( !empty( $setupToken ) && isset( $_GET['token'] ) && is_string( $_GET['token'] ) &&
+     hash_equals( (string)$setupToken, $_GET['token'] ) ) {
+	$_SESSION['setupauthorized'] = hash( 'sha256', (string)$setupToken );
+	header( "Location: setup.php", true, 303 );
+	exit( 0 );
+}
+if ( empty( $setupToken ) || !isset( $_SESSION['setupauthorized'] ) || !is_string( $_SESSION['setupauthorized'] ) ||
+     !hash_equals( hash( 'sha256', (string)$setupToken ), $_SESSION['setupauthorized'] ) ) {
 	header( "HTTP/2 403 Forbidden", true, 403 );
 	die( "Setup is locked.  Set \$setupToken in deadlink.config.local.inc.php and open setup.php?token=<that value>." );
 }
@@ -395,7 +404,7 @@ if ( $toLoad == 1 ) {
 	header( "Location: index.php", true, 308 );
 }
 
-$bodyHTML->assignElement( "actiontarget", "setup.php?token=" . HTMLLoader::escapeHTML( urlencode( $_GET['token'] ), ENT_QUOTES ) );
+$bodyHTML->assignElement( "actiontarget", "setup.php" );
 $bodyHTML->finalize();
 
 $mainHTML->assignElement( "body", $bodyHTML->getLoadedTemplate() );

@@ -6251,7 +6251,14 @@ class API {
 	 */
 	public function logCentralAPI( $magicwords ) {
 		if ( LOGAPI === true && self::isEnabled() && DISABLEEDITS === false ) {
-			$url = $this->getConfigText( APICALL, $magicwords );
+			// The values go into a URL, so encode them.  Otherwise a page title could add or override query parameters.
+			// Timestamps stay as they are, because getConfigText() formats those itself.
+			$urlMagicWords = [];
+			foreach ( $magicwords as $magicword => $value ) {
+				$urlMagicWords[$magicword] = is_string( $value ) && stripos( $magicword, 'timestamp' ) === false ?
+					rawurlencode( $value ) : $value;
+			}
+			$url = $this->getConfigText( APICALL, $urlMagicWords );
 			if ( is_null( self::$globalCurl_handle ) ) self::initGlobalCurlHandle();
 			curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPGET, 1 );
 			curl_setopt( self::$globalCurl_handle, CURLOPT_POST, 0 );
