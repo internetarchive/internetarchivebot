@@ -3902,7 +3902,7 @@ class Parser {
 	/**
 	 * Seconds of request time one host may use for dead-link checks on a single page
 	 */
-	const HOST_CHECK_TIME_BUDGET = 120;
+	private const HOST_CHECK_TIME_BUDGET = 120;
 
 	/**
 	 * Check links for being dead without letting one slow host hold up the page
