@@ -495,7 +495,7 @@ function toggleFPStatus() {
 					);
 					$bodyObject->assignAfterElement( "actionuser", $userObject->getUsername() );
 					$bodyObject->assignAfterElement( "htmlurl", HTMLLoader::escapeURLAttribute( $result['url'] ) );
-					$bodyObject->assignAfterElement( "url", $result['url'] );
+					$bodyObject->assignAfterElement( "url", HTMLLoader::escapeHTML( $result['url'] ) );
 					$bodyObject->finalize();
 					$subjectObject = new HTMLLoader( "{{{fpreportsubject}}}", $userObject2->getLanguage() );
 					$subjectObject->finalize();
@@ -506,7 +506,7 @@ function toggleFPStatus() {
 					);
 				}
 				$mainHTML->setMessageBox( "success", "{{{successheader}}}", "{{{fpdeclinesuccess}}}" );
-				$mainHTML->assignAfterElement( "url", $result['url'] );
+				$mainHTML->assignAfterElement( "url", HTMLLoader::escapeHTML( $result['url'] ) );
 
 				return true;
 			} else {
@@ -540,7 +540,7 @@ function toggleFPStatus() {
 					);
 					$bodyObject->assignAfterElement( "actionuser", $userObject->getUsername() );
 					$bodyObject->assignAfterElement( "htmlurl", HTMLLoader::escapeURLAttribute( $result['url'] ) );
-					$bodyObject->assignAfterElement( "url", $result['url'] );
+					$bodyObject->assignAfterElement( "url", HTMLLoader::escapeHTML( $result['url'] ) );
 					$bodyObject->finalize();
 					$subjectObject = new HTMLLoader( "{{{fpreportsubject}}}", $userObject2->getLanguage() );
 					$subjectObject->finalize();
@@ -551,7 +551,7 @@ function toggleFPStatus() {
 					);
 				}
 				$mainHTML->setMessageBox( "success", "{{{successheader}}}", "{{{fpopensuccess}}}" );
-				$mainHTML->assignAfterElement( "url", $result['url'] );
+				$mainHTML->assignAfterElement( "url", HTMLLoader::escapeHTML( $result['url'] ) );
 
 				return true;
 			} else {
