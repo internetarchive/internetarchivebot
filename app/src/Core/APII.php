@@ -3533,7 +3533,10 @@ class API {
 		};
 		$remaining = array_fill_keys( $ids, true );
 		$completed = [];
-		$lastProgress = $clock();
+		$lastProgress = $lastResult = $clock();
+		// Optional operator policy. A busy queue can legitimately take longer than five minutes.
+		$batchIdle = filter_var( getenv( 'IABOT_AVAILABILITY_BATCH_IDLE_SECONDS' ), FILTER_VALIDATE_INT,
+			[ 'options' => [ 'min_range' => 300 ] ] );
 		$lastCount = DB::getAvailabilityCompletionCount();
 
 		while ( $remaining ) {
@@ -3550,6 +3553,8 @@ class API {
 			}
 			if ( !$remaining ) break;
 
+			if ( $progress ) $lastResult = $clock();
+
 			// The persistent counter includes other clients' completions, even if their rows
 			// have already been deleted. Compare decimal strings to avoid BIGINT overflow.
 			$count = DB::getAvailabilityCompletionCount();
@@ -3563,7 +3568,7 @@ class API {
 			}
 			$now = $clock();
 			if ( $progress ) $lastProgress = $now;
-			// TODO: Detect per-request starvation even while other requests keep completing.
+			if ( $batchIdle !== false && $now - $lastResult >= $batchIdle ) break;
 			if ( $now - $lastProgress >= 300 ) break;
 			$pause();
 		}
@@ -3605,7 +3610,7 @@ class API {
 			foreach ( $queuedRequests as $tid => $requestID ) {
 				if ( empty( $result[$requestID]['request_status'] ) ) {
 					$returnArray['results'][$tid] = null;
-					$returnArray['runtime_errors'][$tid] = 'Availability queue stalled';
+					$returnArray['runtime_errors'][$tid] = 'Availability request did not complete before the inactivity limit';
 					continue;
 				}
 				// Failed requests have no response data, so key by our own tag rather than the stored one.

@@ -85,6 +85,7 @@ $success = row( 1, 'response' );
 $failure = row( 2 );
 $pending = row( 0 );
 
+putenv( 'IABOT_AVAILABILITY_BATCH_IDLE_SECONDS' );
 runWait( 'empty batch', [], [], [], 0 );
 expectSame( [], DB::$polls, 'empty batch performs no row reads' );
 expectSame( 0, DB::$countReads, 'empty batch performs no counter reads' );
@@ -98,6 +99,18 @@ runWait( 'busy queue for over twelve minutes', [ 4 ], [
 	240 => [ 'count' => '13' ], 480 => [ 'count' => '14' ], 720 => [ 'count' => '15' ],
 	780 => [ 'count' => '16', 'rows' => [ 4 => $success ] ],
 ], [ 4 => $success ], 780, '12' );
+
+putenv( 'IABOT_AVAILABILITY_BATCH_IDLE_SECONDS=600' );
+runWait( 'busy queue with abandoned request', [ 4, 5 ], [
+	240 => [ 'count' => '1', 'rows' => [ 4 => $success ] ],
+	480 => [ 'count' => '2' ], 720 => [ 'count' => '3' ]
+], [ 4 => $success ], 840 );
+runWait( 'collect before batch timeout', [ 4 ], [
+	240 => [ 'count' => '1' ], 480 => [ 'count' => '2' ], 600 => [ 'rows' => [ 4 => $success ] ]
+], [ 4 => $success ], 600 );
+putenv( 'IABOT_AVAILABILITY_BATCH_IDLE_SECONDS=10' );
+runWait( 'ignore unsafe short limit', [ 4 ], [ 240 => [ 'count' => '1' ] ], [], 540 );
+putenv( 'IABOT_AVAILABILITY_BATCH_IDLE_SECONDS' );
 
 runWait( 'external completion followed by stall', [ 4 ], [ 240 => [ 'count' => '1' ] ], [], 540 );
 
