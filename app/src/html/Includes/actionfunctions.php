@@ -573,7 +573,7 @@ function runCheckIfDead() {
 	if ( !validatePermission( "fpruncheckifdeadreview" ) ) return false;
 	if ( !validateChecksum() ) return false;
 	if ( !validateNotBlocked() ) return false;
-	$checkIfDead = new CheckIfDead();
+	$checkIfDead = new PublicCheckIfDead();
 	$sql =
 		"SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_fpreports LEFT JOIN " . DB::quoteIdentifier( DB ) . ".externallinks_global ON " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_fpreports.report_url_id=" . DB::quoteIdentifier( DB ) . ".externallinks_global.url_id LEFT JOIN " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_user ON " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_fpreports.report_user_id=" . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_user.user_link_id AND " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_fpreports.wiki=" . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_user.wiki LEFT JOIN " . DB::quoteIdentifier( DB ) . ".externallinks_paywall on " . DB::quoteIdentifier( DB ) . ".externallinks_global.paywall_id=" . DB::quoteIdentifier( DB ) . ".externallinks_paywall.paywall_id WHERE `report_status` = '0';";
 	$res = $dbObject->queryDB( $sql );
@@ -996,7 +996,7 @@ function reportFalsePositive( &$jsonOut = false ) {
 				$alreadyReported[] = $result['url'];
 			}
 			$urls = array_diff( $urls, $alreadyReported, $notfound, $notDead );
-			$checkIfDead = new CheckIfDead();
+			$checkIfDead = new PublicCheckIfDead();
 			$results = $checkIfDead->areLinksDead( $urls );
 			$errors = $checkIfDead->getErrors();
 			$whitelisted = [];

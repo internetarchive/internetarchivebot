@@ -1273,7 +1273,7 @@ function loadFPReporter() {
 		$bodyHTML->assignElement( "fplistbullet3", ( empty( $urlList ) ? "&mdash;" : $urlList ) );
 		if ( empty( $urlList ) ) $bodyHTML->assignElement( "reporteddisplay", "none" );
 		$urls = array_diff( $urls, $alreadyReported, $notfound, $notDead );
-		$checkIfDead = new CheckIfDead();
+		$checkIfDead = new PublicCheckIfDead();
 		$results = $checkIfDead->areLinksDead( $urls );
 		$errors = $checkIfDead->getErrors();
 		$whitelisted = [];

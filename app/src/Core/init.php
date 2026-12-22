@@ -252,6 +252,7 @@ define( 'WIKIFARM', $useKeys );
 define( 'FARMAUTOARCHIVES', in_array( WIKIFARM, $autoArchivedFarms, true ) );
 
 require_once IABOTROOT . '../../vendor/autoload.php';
+require_once IABOTROOT . 'Core/PublicCheckIfDead.php';
 require_once IABOTROOT . 'Core/APII.php';
 
 if ( !defined( 'UNIQUEID' ) ) @define( 'UNIQUEID', "" );

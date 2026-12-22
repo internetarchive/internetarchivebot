@@ -47,6 +47,7 @@ require_once 'Core/DB.php';
 @define( 'IABOTDBSSL', $ssl );
 
 require_once IABOTROOT . '../../vendor/autoload.php';
+require_once IABOTROOT . 'Core/PublicCheckIfDead.php';
 
 DB::createConfigurationTable();
 
@@ -73,7 +74,7 @@ $reattempts = 20;
 
 pcntl_async_signals( true );
 
-$checkIfDead = new CheckIfDead( 30, 60, false, true, true );
+$checkIfDead = new PublicCheckIfDead( 30, 60, false, true, true );
 
 foreach ( $accessibleWikis as $wikipedia => $data ) {
 	if ( in_array( $wikipedia, [ 'mediawikiwiki' ] ) ) continue;
