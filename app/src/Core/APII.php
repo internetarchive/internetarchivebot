@@ -3751,6 +3751,21 @@ class API {
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function isArchive( $url, &$data, $force = false ) {
+		$seen = [];
+		return self::resolveArchiveChain( $url, $data, $force, $seen );
+	}
+
+	private static function resolveArchiveChain( $url, &$data, $force, &$seen ) {
+		// Keep one budget across providers, including aliases returned by a resolver.
+		if ( !is_string( $url ) || $url === '' ) return false;
+		if ( count( $seen ) >= 8 || isset( $seen[$url] ) ) {
+			$data['archive_partially_validated'] = true;
+			$data['archive_url'] = $url;
+			$data['invalid_archive'] = true;
+			$data['archive_time'] = 'x';
+			return true;
+		}
+		$seen[$url] = true;
 		// A hacky check for HTML encoded pipes
 		$url = str_replace( "&#124;", "|", $url );
 		$url = preg_replace( '/#.*/', '', $url );
@@ -3878,7 +3893,18 @@ class API {
 		if ( isset( $resolvedData['converted_encoding_only'] ) ) {
 			$data['converted_encoding_only'] = $resolvedData['converted_encoding_only'];
 		}
-		if ( !empty( $resolvedData['url'] ) && self::isArchive( $resolvedData['url'], $temp ) ) {
+		if ( !empty( $resolvedData['url'] ) && self::resolveArchiveChain( $resolvedData['url'], $temp, false, $seen ) ) {
+			if ( empty( $temp['url'] ) ) {
+				$data['archive_partially_validated'] = true;
+				$data['invalid_archive'] = true;
+				$data['archive_url'] = $url;
+				$data['archive_time'] = 'x';
+				$data['archive_type'] = 'invalid';
+				$data['old_archive'] = $url;
+				$data['iarchive_url'] = $url;
+				unset( $data['url'], $data['archive_host'] );
+				return true;
+			}
 			$data['url'] = $checkIfDead->sanitizeURL( $temp['url'], true );
 			if ( !isset( $temp['invalid_archive'] ) && isset( $data['invalid_archive'] ) ) {
 				$resolvedData['archive_url'] = $temp['archive_url'];
