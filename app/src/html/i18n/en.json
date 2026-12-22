@@ -843,5 +843,9 @@
   "archivecopy": "Archive copy",
   "pipelinelagwarning": "The bot is currently experiencing a high load. This may cause delays in processing your request. The current estimated lag is {{lagminutes}} minute(s) and {{lagseconds}} second(s).",
   "pipelinelagwarningheader": "High load warning",
-  "timeoutnotice": "If you encounter a page timeout, your request may still be processing. Please wait a bit and check if the bot has made an edit on your behalf."
+  "timeoutnotice": "If you encounter a page timeout, your request may still be processing. Please wait a bit and check if the bot has made an edit on your behalf.",
+  "captcharequiredheader": "CAPTCHA needed",
+  "captcharequiredmessage": "The wiki wants a CAPTCHA answered before it accepts this edit. Answer it below and analyze the page again.",
+  "captchaprompt": "Answer to the CAPTCHA",
+  "captchaimagealt": "CAPTCHA image from the wiki"
 }
