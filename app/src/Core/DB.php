@@ -825,12 +825,25 @@ class DB {
 								  PRIMARY KEY (`request_id` ASC ),
 								  INDEX `STATUS` (`request_status` ASC),
 								  INDEX `REQUESTTIME` (`request_timestamp` ASC),
-								  INDEX `REQUESTUPDATE` (`request_update` ASC));
+								  INDEX `REQUESTUPDATE` (`request_update` ASC)) ENGINE=InnoDB;
 							  "
 		) ) {
 			echo "The availability table exists\n\n";
 		} else {
 			echo "Failed to create an availability table to use.\nThis table is vital for the operation of this bot. Exiting...";
+			exit( 10000 );
+		}
+		// Use a separate singleton so readers deleting completed requests cannot erase progress.
+		// Deploy the worker and waiting clients together; both tables should use InnoDB.
+		$progressTable = DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_availability_progress";
+		if ( !self::query( "CREATE TABLE IF NOT EXISTS $progressTable (
+				`singleton_id` TINYINT UNSIGNED NOT NULL,
+				`completion_count` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+				PRIMARY KEY ( `singleton_id` )
+			) ENGINE=InnoDB;" ) ||
+		     !self::query( "INSERT INTO $progressTable ( singleton_id, completion_count ) VALUES ( 1, 0 )
+				ON DUPLICATE KEY UPDATE singleton_id = singleton_id;" ) ) {
+			echo "Failed to initialize the availability queue progress counter. Exiting...";
 			exit( 10000 );
 		}
 	}
@@ -1189,14 +1202,25 @@ class DB {
 	public static function updateAvailabilityRequest( $requestID, $status = null, $data = null ) {
 		if ( is_null( $status ) && is_null( $data ) ) return false;
 
-		// Update the availability request
-		$sql = "UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_availability_requests SET request_update = CURRENT_TIMESTAMP";
-		if ( $status === true ) $sql .= ", request_status = 1";
-		elseif ( $status === false ) $sql .= ", request_status = 2";
-		if ( !is_null( $data ) ) {
-			$sql .= ", response_data = '" . mysqli_escape_string( self::$db, serialize( $data ) ) . "'";
+		$queueTable = DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_availability_requests";
+		$terminal = is_bool( $status );
+		if ( $terminal ) {
+			// Complete the pending request and advance the global counter in one statement.
+			// Duplicate or missing requests must not count as progress.
+			$progressTable = DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_availability_progress";
+			$requestStatus = $status ? 1 : 2;
+			$sql = "UPDATE $queueTable AS r JOIN $progressTable AS p ON p.singleton_id = 1
+				SET r.request_update = CURRENT_TIMESTAMP, r.request_status = $requestStatus,
+				    p.completion_count = p.completion_count + 1";
+		} else {
+			$sql = "UPDATE $queueTable SET request_update = CURRENT_TIMESTAMP";
 		}
-		$sql .= " WHERE request_id = $requestID;";
+		if ( !is_null( $data ) ) {
+			$column = $terminal ? "r.response_data" : "response_data";
+			$sql .= ", $column = '" . mysqli_escape_string( self::$db, serialize( $data ) ) . "'";
+		}
+		$sql .= $terminal ? " WHERE r.request_id = $requestID AND r.request_status = 0;" :
+		        " WHERE request_id = $requestID;";
 
 		// Execute the update query
 		if ( !self::query( $sql ) ) {
@@ -1290,6 +1314,59 @@ class DB {
 		}
 
 		return $returnArray;
+	}
+
+	/**
+	 * Return the durable, queue-wide completion count, or null if it is unavailable.
+	 * Return a decimal string to preserve the full unsigned BIGINT range.
+	 */
+	public static function getAvailabilityCompletionCount() {
+		$progressTable = DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_availability_progress";
+		try {
+			if ( !( $res = self::query( "SELECT completion_count FROM $progressTable WHERE singleton_id = 1;" ) ) ) return null;
+			$row = mysqli_fetch_assoc( $res );
+		} catch ( mysqli_sql_exception $e ) {
+			error_log( "Unable to read availability queue progress: " . $e->getMessage() );
+			return null;
+		}
+
+		return $row ? (string)$row['completion_count'] : null;
+	}
+
+	/**
+	 * Collect only terminal results for these IDs, without waiting for the entire batch.
+	 * A failed SELECT leaves the rows untouched and is distinct from no completed results.
+	 */
+	public static function collectCompletedAvailabilityRequests( $ids ) {
+		if ( !$ids ) return [];
+		$queueTable = DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_availability_requests";
+		$placeholders = implode( ', ', array_fill( 0, count( $ids ), 'CAST(? AS SIGNED)' ) );
+		$completed = [];
+		try {
+			$res = self::queryPrepared( "SELECT * FROM $queueTable WHERE request_status > 0 AND request_id IN ($placeholders);",
+			                            str_repeat( 's', count( $ids ) ), array_values( $ids ) );
+			if ( !$res ) return false;
+			while ( $row = mysqli_fetch_assoc( $res ) ) {
+				$completed[$row['request_id']] = $row;
+			}
+		} catch ( mysqli_sql_exception $e ) {
+			error_log( "Unable to read completed availability requests: " . $e->getMessage() );
+			return false;
+		}
+		if ( $completed ) {
+			// Only delete rows we actually read, never requests that finished during the SELECT.
+			$completedIDs = array_keys( $completed );
+			$placeholders = implode( ', ', array_fill( 0, count( $completedIDs ), 'CAST(? AS SIGNED)' ) );
+			try {
+				self::queryPrepared( "DELETE FROM $queueTable WHERE request_status > 0 AND request_id IN ($placeholders);",
+				                     str_repeat( 's', count( $completedIDs ) ), $completedIDs );
+			} catch ( mysqli_sql_exception $e ) {
+				// The caller can still use the responses; the existing worker cleanup can remove the rows.
+				error_log( "Unable to clear completed availability requests: " . $e->getMessage() );
+			}
+		}
+
+		return $completed;
 	}
 
 	/**

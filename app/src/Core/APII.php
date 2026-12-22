@@ -3519,21 +3519,56 @@ class API {
 		return empty( $error['message'] ) ? $code : "$code: {$error['message']}";
 	}
 
-	private static function waitForAvailability( $ids, $deadline ) {
+	/**
+	 * Wait until our requests complete or the shared availability queue stops progressing.
+	 * The optional clock (monotonic seconds) and sleep callback make polling testable.
+	 */
+	private static function waitForAvailability( $ids, $clock = null, $pause = null ) {
 		if ( !$ids ) return [];
-		while ( hrtime( true ) < $deadline ) {
-			$rows = DB::getAvailabilityRequestIDs( $ids, true, true );
-			if ( $rows !== false ) return $rows;
+		$clock = $clock ?? static function () {
+			return hrtime( true ) / 1000000000;
+		};
+		$pause = $pause ?? static function () {
 			sleep( 2 );
-		}
-		// Preserve completed work even if one request disappeared or is still pending.
-		$rows = DB::getAvailabilityRequestIDs( $ids );
+		};
+		$remaining = array_fill_keys( $ids, true );
 		$completed = [];
-		foreach ( $rows as $id => $row ) {
-			if ( !empty( $row['request_status'] ) ) $completed[] = $id;
+		$lastProgress = $clock();
+		$lastCount = DB::getAvailabilityCompletionCount();
+
+		while ( $remaining ) {
+			// Collect finished rows now so long-running batches do not lose old responses.
+			$rows = DB::collectCompletedAvailabilityRequests( array_keys( $remaining ) );
+			$progress = false;
+			if ( $rows !== false ) {
+				foreach ( $rows as $id => $row ) {
+					if ( !isset( $remaining[$id] ) || empty( $row['request_status'] ) ) continue;
+					$completed[$id] = $row;
+					unset( $remaining[$id] );
+					$progress = true;
+				}
+			}
+			if ( !$remaining ) break;
+
+			// The persistent counter includes other clients' completions, even if their rows
+			// have already been deleted. Compare decimal strings to avoid BIGINT overflow.
+			$count = DB::getAvailabilityCompletionCount();
+			if ( $count !== null ) {
+				if ( $lastCount !== null &&
+				     ( strlen( $count ) > strlen( $lastCount ) ||
+				       ( strlen( $count ) === strlen( $lastCount ) && strcmp( $count, $lastCount ) > 0 ) ) ) {
+					$progress = true;
+				}
+				$lastCount = $count;
+			}
+			$now = $clock();
+			if ( $progress ) $lastProgress = $now;
+			// TODO: Detect per-request starvation even while other requests keep completing.
+			if ( $now - $lastProgress >= 300 ) break;
+			$pause();
 		}
-		if ( $completed ) DB::getAvailabilityRequestIDs( $completed, true, true );
-		return $rows;
+
+		return $completed;
 	}
 
 	/**
@@ -3566,11 +3601,11 @@ class API {
 				}
 				$queuedRequests[$tid] = $requestID;
 			}
-			$result = self::waitForAvailability( $queuedRequests, hrtime( true ) + 300000000000 );
+			$result = self::waitForAvailability( $queuedRequests );
 			foreach ( $queuedRequests as $tid => $requestID ) {
 				if ( empty( $result[$requestID]['request_status'] ) ) {
 					$returnArray['results'][$tid] = null;
-					$returnArray['runtime_errors'][$tid] = 'Availability queue timed out';
+					$returnArray['runtime_errors'][$tid] = 'Availability queue stalled';
 					continue;
 				}
 				// Failed requests have no response data, so key by our own tag rather than the stored one.
