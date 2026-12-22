@@ -3093,6 +3093,12 @@ function submitBotJob( &$jsonOut = false ) {
 			$page = ucfirst( trim( str_replace( '_', ' ', $page ) ) );
 			if ( $page !== '' ) $pages[$page] = $page;
 		}
+		$submitLimit = 500;
+		if ( $userObject->validatePermission( "botsubmitlimitnolimit" ) ) $submitLimit = PHP_INT_MAX;
+		elseif ( $userObject->validatePermission( "botsubmitlimit50000" ) ) $submitLimit = 50000;
+		elseif ( $userObject->validatePermission( "botsubmitlimit5000" ) ) $submitLimit = 5000;
+		// Category lookups stop once past the limit, since the job would be rejected anyway.
+		$categoryLimit = $submitLimit === PHP_INT_MAX ? false : $submitLimit;
 		$expandedPages = [];
 		$categoryNamespace = null;
 		foreach ( $pages as $page ) {
@@ -3105,7 +3111,7 @@ function submitBotJob( &$jsonOut = false ) {
 					$isCategory = $categoryNamespace !== false && strcasecmp( $namespace, $categoryNamespace ) === 0;
 				}
 				if ( $isCategory ) {
-					$catPages = API::getArticlesFromCategory( [ $page ] );
+					$catPages = API::getArticlesFromCategory( [ $page ], [], false, $categoryLimit );
 					if ( $catPages === false ) {
 						if ( $jsonOut === false ) $mainHTML->setMessageBox( "danger", "{{{apierror}}}", "{{{botjobcategoryloadfailed}}}" );
 						else {
@@ -3119,6 +3125,8 @@ function submitBotJob( &$jsonOut = false ) {
 						$title = ucfirst( trim( str_replace( '_', ' ', $catPage['title'] ) ) );
 						if ( $title !== '' ) $expandedPages[$title] = $title;
 					}
+					// Already over the limit; the check below rejects the job.
+					if ( count( $expandedPages ) > $submitLimit ) break;
 					continue;
 				}
 			}
@@ -3134,10 +3142,6 @@ function submitBotJob( &$jsonOut = false ) {
 			return false;
 		}
 
-		$submitLimit = 500;
-		if ( $userObject->validatePermission( "botsubmitlimitnolimit" ) ) $submitLimit = PHP_INT_MAX;
-		elseif ( $userObject->validatePermission( "botsubmitlimit50000" ) ) $submitLimit = 50000;
-		elseif ( $userObject->validatePermission( "botsubmitlimit5000" ) ) $submitLimit = 5000;
 		if ( count( $pages ) > $submitLimit ) {
 			$requiredPermission = $submitLimit == 50000 ? "botsubmitlimitnolimit" :
 				( $submitLimit == 5000 ? "botsubmitlimit50000" : "botsubmitlimit5000" );
