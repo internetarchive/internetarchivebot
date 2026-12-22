@@ -142,6 +142,7 @@ class API {
 	 * @var DB
 	 */
 	protected static $categories = false;
+	protected static $categoryPages = [];
 
 	/**
 	 * Stores the last edits made within the edit period, if applicable
@@ -1155,7 +1156,63 @@ class API {
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function fetchConfiguration( &$isDefined = false, $getCiteDefinitions = true, $force = false ) {
-		$config = [
+		$config = self::getDefaultConfiguration();
+		$configDB = DB::getConfiguration( WIKIPEDIA, "wikiconfig" );
+		$archiveTemplates = CiteMap::getMaps( WIKIPEDIA, $force, 'archive' );
+		if ( $getCiteDefinitions === true ) {
+			$tmp = CiteMap::getMaps( WIKIPEDIA, $force );
+			foreach ( $tmp as $key => $object ) {
+				if ( is_null( $object ) ) continue;
+				if ( !$object->isDisabled() ) $templateList[] = "{{{$key}}}";
+			}
+			unset( $tmp );
+		}
+		if ( isset( $configDB['deadlink_tags_data'] ) && !( $configDB['deadlink_tags_data'] instanceof CiteMap ) ) {
+			$configDB['deadlink_tags_data'] = CiteMap::getMaps( WIKIPEDIA, $force, 'dead' );
+		}
+		$configDB['archive_tags'] = [];
+		$configDB['sarchive_tags'] = [];
+		$configDB['aarchive_tags'] = [];
+		foreach ( $archiveTemplates as $name => $template ) {
+			$name = str_replace( " ", "_", $name );
+			$configDB['all_archives'][$name] = $template;
+			if ( isset( $configDB["darchive_$name"] ) ) {
+				$configDB['using_archives'][] = $name;
+				$configDB['archive_tags'] = array_merge( $configDB['archive_tags'], $configDB["darchive_$name"] );
+				if ( $template['templatebehavior'] == 'swallow' ) {
+					$configDB['sarchive_tags'] = array_merge( $configDB['sarchive_tags'], $configDB["darchive_$name"] );
+				} else {
+					$configDB['aarchive_tags'] = array_merge( $configDB['aarchive_tags'], $configDB["darchive_$name"] );
+				}
+			}
+		}
+		if ( !isset( $configDB['deprecated_archives'] ) ) {
+			$configDB['deprecated_archives'] = [];
+		}
+		$isDefined = empty( self::getMissingConfiguration( $configDB ) );
+		foreach ( $config as $name => $defaultValue ) {
+			if ( !isset( $configDB[$name] ) ) $configDB[$name] = $config[$name];
+		}
+		$config = $configDB;
+		// Wikis on farms that already save new links to the Wayback Machine never submit live links themselves.
+		if ( defined( 'FARMAUTOARCHIVES' ) && FARMAUTOARCHIVES ) $config['archive_alive'] = 0;
+		self::$rateLimit = $config['rate_limit'];
+		if ( self::$rateLimit == 0 ) self::$rateLimit = false;
+		if ( isset( $templateList ) ) {
+			$config['citation_tags'] = $templateList;
+		} else $config['citation_tags'] = [];
+
+		return $config;
+	}
+
+	/**
+	 * The bot's built-in value for each wiki setting.  Every key here, except those
+	 * optionalConfigurationKeys() lists, has to be stored for a wiki before the bot runs on it.
+	 *
+	 * @return array
+	 */
+	public static function getDefaultConfiguration() {
+		return [
 			'link_scan' => 0,
 			'dead_only' => 2,
 			'tag_override' => 1,
@@ -1207,55 +1264,34 @@ class API {
 			'tag_cites' => 1,
 			'rate_limit' => false
 		];
-		$configDB = DB::getConfiguration( WIKIPEDIA, "wikiconfig" );
-		$archiveTemplates = CiteMap::getMaps( WIKIPEDIA, $force, 'archive' );
-		if ( $getCiteDefinitions === true ) {
-			$tmp = CiteMap::getMaps( WIKIPEDIA, $force );
-			foreach ( $tmp as $key => $object ) {
-				if ( is_null( $object ) ) continue;
-				if ( !$object->isDisabled() ) $templateList[] = "{{{$key}}}";
-			}
-			unset( $tmp );
-		}
-		if ( isset( $configDB['deadlink_tags_data'] ) && !( $configDB['deadlink_tags_data'] instanceof CiteMap ) ) {
-			$configDB['deadlink_tags_data'] = CiteMap::getMaps( WIKIPEDIA, $force, 'dead' );
-		}
-		$configDB['archive_tags'] = [];
-		$configDB['sarchive_tags'] = [];
-		$configDB['aarchive_tags'] = [];
-		foreach ( $archiveTemplates as $name => $template ) {
-			$name = str_replace( " ", "_", $name );
-			$configDB['all_archives'][$name] = $template;
-			if ( isset( $configDB["darchive_$name"] ) ) {
-				$configDB['using_archives'][] = $name;
-				$configDB['archive_tags'] = array_merge( $configDB['archive_tags'], $configDB["darchive_$name"] );
-				if ( $template['templatebehavior'] == 'swallow' ) {
-					$configDB['sarchive_tags'] = array_merge( $configDB['sarchive_tags'], $configDB["darchive_$name"] );
-				} else {
-					$configDB['aarchive_tags'] = array_merge( $configDB['aarchive_tags'], $configDB["darchive_$name"] );
-				}
-			}
-		}
-		if ( !isset( $configDB['deprecated_archives'] ) ) {
-			$configDB['deprecated_archives'] = [];
-		}
-		$isDefined = true;
-		foreach ( $config as $name => $defaultValue ) {
-			if ( !isset( $configDB[$name] ) ) {
-				if ( !in_array( $name, [ 'ref_bounds', 'rate_limit' ] ) ) $isDefined = false;
-				$configDB[$name] = $config[$name];
-			}
-		}
-		$config = $configDB;
-		// Wikis on farms that already save new links to the Wayback Machine never submit live links themselves.
-		if ( defined( 'FARMAUTOARCHIVES' ) && FARMAUTOARCHIVES ) $config['archive_alive'] = 0;
-		self::$rateLimit = $config['rate_limit'];
-		if ( self::$rateLimit == 0 ) self::$rateLimit = false;
-		if ( isset( $templateList ) ) {
-			$config['citation_tags'] = $templateList;
-		} else $config['citation_tags'] = [];
+	}
 
-		return $config;
+	/**
+	 * The wiki settings named in getDefaultConfiguration() that a wiki does not have to store.
+	 * fetchConfiguration() builds the three archive tag lists itself, from the archive templates.
+	 *
+	 * @return array
+	 */
+	public static function optionalConfigurationKeys() {
+		return [ 'ref_bounds', 'rate_limit', 'archive_tags', 'sarchive_tags', 'aarchive_tags' ];
+	}
+
+	/**
+	 * The settings a wiki still has to store before the bot will run on it.
+	 *
+	 * @param array $configDB The wiki's stored settings, as DB::getConfiguration() returns them.
+	 *
+	 * @return array Names of the missing settings; empty when the wiki is set up.
+	 */
+	public static function getMissingConfiguration( $configDB ) {
+		$missing = [];
+		foreach ( self::getDefaultConfiguration() as $name => $defaultValue ) {
+			if ( !isset( $configDB[$name] ) && !in_array( $name, self::optionalConfigurationKeys() ) ) {
+				$missing[] = $name;
+			}
+		}
+
+		return $missing;
 	}
 
 	public static function isWikiClosed( $wiki ) {
@@ -1368,6 +1404,15 @@ class API {
 		return $endTarget;
 	}
 
+	private static function decodeCitoidMap( $text ) {
+		if ( !is_string( $text ) ) return [];
+		$map = json_decode( $text, true );
+		if ( !is_array( $map ) ) return [];
+		return array_filter( $map, static function ( $name ) {
+			return is_string( $name ) && trim( $name, " {}\t\r\n" ) !== '';
+		} );
+	}
+
 	/**
 	 * Fetches the onwiki citoid JSON values.
 	 *
@@ -1381,7 +1426,8 @@ class API {
 	public static function retrieveCitoidDefinitions() {
 		$returnArray = [];
 		$citoidMapTypes = self::getPageText( "MediaWiki:Citoid-template-type-map.json" );
-		if ( !empty( $citoidMapTypes ) && ( $citoidMapTypes = json_decode( $citoidMapTypes, true ) ) ) {
+		$citoidMapTypes = self::decodeCitoidMap( $citoidMapTypes );
+		if ( $citoidMapTypes ) {
 			$returnArray['mapped_templates'] = $citoidMapTypes;
 			$returnArray['unique_templates'] = array_unique( $citoidMapTypes, SORT_REGULAR );
 			$templateData = self::getTemplateData( $returnArray['unique_templates'] );
@@ -2006,17 +2052,21 @@ class API {
 	 * @param array $titles A list of category titles
 	 * @param array $resume Where to resume in the batch retrieval process
 	 * @param bool $recurse Whether this is a recursive lookup
+	 * @param int|false $limit Stop fetching once more than this many distinct pages are found. False for no limit.
 	 *
 	 * @access    public
 	 * @static
 	 * @return array A list of pages with respective page IDs. False if a category lookup fails.
+	 *     When $limit is exceeded, the list is cut short and has more than $limit entries.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
 	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
-	public static function getArticlesFromCategory( array $titles, array $resume = [], $recurse = false ) {
-		$returnArray = [];
-		if ( self::$categories === false || $recurse === false ) self::$categories = [];
+	public static function getArticlesFromCategory( array $titles, array $resume = [], $recurse = false, $limit = false ) {
+		if ( self::$categories === false || $recurse === false ) {
+			self::$categories = [];
+			self::$categoryPages = [];
+		}
 		foreach ( $titles as $title ) {
 			if ( in_array( $title, self::$categories, true ) ) continue;
 			self::$categories[] = $title;
@@ -2047,17 +2097,19 @@ class API {
 				$data = self::makeHTTPRequest( API, $params, false, true, [], [], $metricsArray, 3 );
 				$data = json_decode( $data, true );
 				if ( !isset( $data['query']['categorymembers'] ) || !is_array( $data['query']['categorymembers'] ) ) {
-					if ( $recurse === false ) self::$categories = false;
+					if ( $recurse === false ) self::resetCategoryLookup();
 					return false;
 				}
 				foreach ( $data['query']['categorymembers'] as $categorymember ) {
 					if ( !isset( $categorymember['ns'], $categorymember['title'] ) ) {
-						if ( $recurse === false ) self::$categories = false;
+						if ( $recurse === false ) self::resetCategoryLookup();
 						return false;
 					}
 					if ( $categorymember['ns'] == 14 ) $subcategories[] = $categorymember['title'];
-					elseif ( $categorymember['ns'] == 0 ) $returnArray[] = $categorymember;
+					elseif ( $categorymember['ns'] == 0 ) self::$categoryPages[$categorymember['title']] = $categorymember;
 				}
+				// Past the caller's limit the list can only be rejected, so stop fetching.
+				if ( $limit !== false && count( self::$categoryPages ) > $limit ) break 2;
 				if ( isset( $data['continue'] ) ) {
 					$resume = $data['continue'];
 				} else {
@@ -2066,17 +2118,32 @@ class API {
 				}
 			}
 			foreach ( $subcategories as $subcategory ) {
-				$subcatPages = self::getArticlesFromCategory( [ $subcategory ], [], true );
-				if ( $subcatPages === false ) {
-					if ( $recurse === false ) self::$categories = false;
+				if ( self::getArticlesFromCategory( [ $subcategory ], [], true, $limit ) === false ) {
+					if ( $recurse === false ) self::resetCategoryLookup();
 					return false;
 				}
-				foreach ( $subcatPages as $page ) $returnArray[] = $page;
+				if ( $limit !== false && count( self::$categoryPages ) > $limit ) break 2;
 			}
 		}
-		if ( $recurse === false ) self::$categories = false;
+		// Nested lookups add to the shared list; only the outermost call returns it.
+		if ( $recurse === true ) return true;
+
+		$returnArray = array_values( self::$categoryPages );
+		self::resetCategoryLookup();
 
 		return $returnArray;
+	}
+
+	/**
+	 * Clear the state shared by a category lookup and its nested lookups
+	 *
+	 * @access    protected
+	 * @static
+	 * @return void
+	 */
+	protected static function resetCategoryLookup() {
+		self::$categories = false;
+		self::$categoryPages = [];
 	}
 
 	/**
@@ -2648,6 +2715,14 @@ class API {
 		return $returnArray;
 	}
 
+	/** Retrieve one batch of revision content for an access date lookup. */
+	protected function fetchRevisionBatch( $params, $metricsArray ) {
+		if ( IAVERBOSE ) echo "Making query " . http_build_query( $params ) . "\n";
+		$data = self::makeHTTPRequest( API, $params, false, true, [], [], $metricsArray );
+
+		return json_decode( $data, true );
+	}
+
 	/**
 	 * Get the revision IDs of a page
 	 *
@@ -2807,6 +2882,7 @@ class API {
 	 */
 	public function getRevertingUser( $newlink, $oldLinks, $lastID ) {
 		if ( empty( $this->history ) ) $this->history = self::getPageHistory( $this->page );
+		if ( !isset( $oldLinks[$lastID] ) ) return false;
 		foreach ( $oldLinks as $revID => $links ) {
 			$links = $links->get( true );
 			if ( $lastID >= $revID ) continue;
@@ -2814,26 +2890,7 @@ class API {
 				foreach ( $newlink['reference'] as $tid => $link ) {
 					if ( !is_numeric( $tid ) ) continue;
 					if ( !isset( $link['newdata'] ) ) continue;
-					$breakout = false;
-					foreach ( $links as $revLink ) {
-						if ( $revLink['link_type'] == "reference" ) {
-							foreach ( $revLink['reference'] as $ttid => $oldLink ) {
-								if ( !is_numeric( $ttid ) ) continue;
-								if ( isset( $oldLink['ignore'] ) ) continue;
-								if ( $oldLink['url'] == $link['url'] ) {
-									$breakout = true;
-									break;
-								}
-							}
-						} else {
-							if ( isset( $revLink[$revLink['link_type']]['ignore'] ) ) continue;
-							if ( $revLink[$revLink['link_type']]['url'] == $link['url'] ) {
-								$oldLink = $revLink[$revLink['link_type']];
-								break;
-							}
-						}
-						if ( $breakout === true ) break;
-					}
+					$oldLink = self::findRevisionLink( $links, $link['url'] );
 					if ( is_array( $oldLink ) && self::isReverted( $oldLinks[$lastID], $link, $oldLink ) ) {
 						foreach ( $this->history as $revision ) {
 							if ( $revision['revid'] != $revID ) continue;
@@ -2845,26 +2902,7 @@ class API {
 				}
 			} else {
 				$link = $newlink[$newlink['link_type']];
-				$breakout = false;
-				foreach ( $links as $revLink ) {
-					if ( $revLink['link_type'] == "reference" ) {
-						foreach ( $revLink['reference'] as $ttid => $oldLink ) {
-							if ( !is_numeric( $ttid ) ) continue;
-							if ( isset( $oldLink['ignore'] ) ) continue;
-							if ( $oldLink['url'] == $link['url'] ) {
-								$breakout = true;
-								break;
-							}
-						}
-					} else {
-						if ( isset( $revLink[$revLink['link_type']]['ignore'] ) ) continue;
-						if ( $revLink[$revLink['link_type']]['url'] == $link['url'] ) {
-							$oldLink = $revLink[$revLink['link_type']];
-							break;
-						}
-					}
-					if ( $breakout === true ) break;
-				}
+				$oldLink = self::findRevisionLink( $links, $link['url'] );
 				if ( is_array( $oldLink ) && self::isReverted( $oldLinks[$lastID], $link, $oldLink ) ) {
 					foreach ( $this->history as $revision ) {
 						if ( $revision['revid'] != $revID ) continue;
@@ -2877,6 +2915,25 @@ class API {
 		}
 
 		return false;
+	}
+
+	/** Locate the same URL in a parsed revision, ignoring metadata and ignored links. */
+	public static function findRevisionLink( $links, $url ) {
+		if ( !is_array( $links ) ) return null;
+		foreach ( $links as $revLink ) {
+			if ( !isset( $revLink['link_type'] ) ) continue;
+			if ( $revLink['link_type'] === "reference" ) {
+				foreach ( $revLink['reference'] ?? [] as $id => $candidate ) {
+					if ( !is_numeric( $id ) || isset( $candidate['ignore'] ) ) continue;
+					if ( isset( $candidate['url'] ) && $candidate['url'] === $url ) return $candidate;
+				}
+			} else {
+				$candidate = $revLink[$revLink['link_type']] ?? null;
+				if ( !isset( $candidate['ignore'] ) && isset( $candidate['url'] ) &&
+				    $candidate['url'] === $url ) return $candidate;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -2896,28 +2953,10 @@ class API {
 	public static function isReverted( $oldLink, $link, $intermediateRevisionLink = false ) {
 		if ( $oldLink instanceof Memory ) $oldLink = $oldLink->get( true );
 		if ( $intermediateRevisionLink !== false ) {
-			foreach ( $oldLink as $tLink ) {
-				$breakout = false;
-				if ( $tLink['link_type'] == "reference" ) {
-					foreach ( $tLink['reference'] as $tid => $refLink ) {
-						if ( !is_numeric( $tid ) ) continue;
-						if ( isset( $refLink['ignore'] ) ) continue;
-						if ( $refLink['url'] == $intermediateRevisionLink['url'] ) {
-							$oldLink = $refLink;
-							$breakout = true;
-							break;
-						}
-					}
-				} else {
-					if ( isset( $tLink[$tLink['link_type']]['ignore'] ) ) continue;
-					if ( $tLink[$tLink['link_type']]['url'] == $intermediateRevisionLink['url'] ) {
-						$oldLink = $tLink[$tLink['link_type']];
-						break;
-					}
-				}
-				if ( $breakout === true ) break;
-			}
+			if ( ( $intermediateRevisionLink['url'] ?? null ) !== $link['url'] ) return false;
+			$oldLink = self::findRevisionLink( $oldLink, $link['url'] );
 		}
+		if ( !isset( $oldLink['url'] ) || $oldLink['url'] !== $link['url'] ) return false;
 		if ( isset( $link['newdata']['has_archive'] ) && $oldLink['has_archive'] === false ) {
 			return false;
 		} elseif ( isset( $link['newdata']['archive_url'] ) &&
@@ -2961,7 +3000,7 @@ class API {
 		$returnArray = [ 'result' => [], 'errors' => [] ];
 		foreach ( $urls as $id => $url ) {
 			// Skip over archive.org URLs
-			if ( strpos( parse_url( $url, PHP_URL_HOST ), 'archive.org' ) !== false ) {
+			if ( self::isHostOf( parse_url( $url, PHP_URL_HOST ), 'archive.org' ) ) {
 				$returnArray['result'][$id] = null;
 				continue;
 			}
@@ -3190,6 +3229,18 @@ class API {
 		return $success;
 	}
 
+	private static function validAvailabilityRow( $row, $pending ) {
+		if ( !is_array( $row ) ) return false;
+		$tag = $row['tag'] ?? null;
+		if ( !( is_int( $tag ) || is_string( $tag ) ) || !isset( $pending[$tag] ) ) return false;
+		if ( !is_array( $row['archived_snapshots'] ?? null ) ) return false;
+		if ( !array_key_exists( 'closest', $row['archived_snapshots'] ) ) return true;
+		$snapshot = $row['archived_snapshots']['closest'];
+		return is_array( $snapshot ) && is_string( $snapshot['url'] ?? null ) &&
+			trim( $snapshot['url'] ) !== '' && is_string( $snapshot['timestamp'] ?? null ) &&
+			preg_match( '/^[0-9]{14}\z/', $snapshot['timestamp'] ) === 1;
+	}
+
 	/**
 	 * Checks whether the given URLs have respective archives
 	 *
@@ -3392,12 +3443,8 @@ class API {
 				$pendingCount = count( $post );
 				$results = ( is_array( $data ) && is_array( $data['results'] ?? null ) ) ? $data['results'] : [];
 				foreach ( $results as $result ) {
+					if ( !self::validAvailabilityRow( $result, $post ) ) continue;
 					$tag = $result['tag'];
-					if ( !isset( $result['archived_snapshots'] ) ) {
-						// No usable answer for this URL, so it stays queued for the next attempt.
-						$returnArray['results'][$tag] = null;
-						continue;
-					}
 					// A snapshot wins over any error.  Without one, an error means the lookup failed,
 					// so the empty answer doesn't prove there's no snapshot.
 					$lookupError = false;
@@ -3429,6 +3476,11 @@ class API {
 				if ( !empty( $post ) && count( $post ) === $pendingCount && $i < $limit ) sleep( min( $i, 10 ) );
 			}
 			$body = "";
+			// Queue workers need an entry for every pending URL. Direct callers use an empty
+			// result to detect a total failure, so only fill in omissions on partial replies.
+			if ( $centralized || !empty( $returnArray['results'] ) ) {
+				$returnArray['results'] += array_fill_keys( array_keys( $post ), null );
+			}
 			// Report URLs that never got a usable answer, even when the API responded with a 200.
 			if ( !empty( $post ) ) {
 				global $sentryDSN;
@@ -3505,7 +3557,7 @@ class API {
 		// Check to see if the DB can deliver the needed information already
 		foreach ( $data as $id => $item ) {
 			// Skip over archive.org URLs
-			if ( strpos( parse_url( $item[0], PHP_URL_HOST ), 'archive.org' ) !== false ) {
+			if ( self::isHostOf( parse_url( $item[0], PHP_URL_HOST ), 'archive.org' ) ) {
 				$returnArray['result'][$id] = false;
 				$this->db->dbValues[$id]['has_archive'] = 0;
 				$this->db->dbValues[$id]['archived'] = 0;
@@ -3537,7 +3589,8 @@ class API {
 			$getURLs[$id] = "url=$url" . ( !is_null( $time ) ? "&timestamp=" . date( 'YmdHis', $time ) : "" ) .
 				"&closest=before&statuscodes=200&statuscodes=203&statuscodes=206&tag=$id";
 		}
-		$res = self::CDXQuery( $getURLs, $cdxMaster, $centralised );
+		if ( empty( $getURLs ) ) return $returnArray;
+		$res = $this->lookupArchiveSnapshots( $getURLs, $cdxMaster, $centralised );
 		if ( !empty( $res['results'] ) ) {
 			foreach ( $getURLs as $id => $post ) {
 				if ( !is_null( $res['results'][$id] ) ) {
@@ -3585,7 +3638,7 @@ class API {
 		$res = null;
 		unset( $res );
 		if ( !empty( $getURLs ) ) {
-			$res = self::CDXQuery( $getURLs, $cdxMaster, $centralised );
+			$res = $this->lookupArchiveSnapshots( $getURLs, $cdxMaster, $centralised );
 			if ( !empty( $res['results'] ) ) {
 				foreach ( $getURLs as $id => $post ) {
 					if ( isset( $res['runtime_errors'][$id] ) ) {
@@ -3643,6 +3696,11 @@ class API {
 		}
 
 		return $returnArray;
+	}
+
+	/** Look up available snapshots for the requested URLs. */
+	protected function lookupArchiveSnapshots( $urls, $cdxMaster, $centralised ) {
+		return self::CDXQuery( $urls, $cdxMaster, $centralised );
 	}
 
 	/**
@@ -3738,6 +3796,21 @@ class API {
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function isArchive( $url, &$data, $force = false ) {
+		$seen = [];
+		return self::resolveArchiveChain( $url, $data, $force, $seen );
+	}
+
+	private static function resolveArchiveChain( $url, &$data, $force, &$seen ) {
+		// Keep one budget across providers, including aliases returned by a resolver.
+		if ( !is_string( $url ) || $url === '' ) return false;
+		if ( count( $seen ) >= 8 || isset( $seen[$url] ) ) {
+			$data['archive_partially_validated'] = true;
+			$data['archive_url'] = $url;
+			$data['invalid_archive'] = true;
+			$data['archive_time'] = 'x';
+			return true;
+		}
+		$seen[$url] = true;
 		// A hacky check for HTML encoded pipes
 		$url = str_replace( "&#124;", "|", $url );
 		$url = preg_replace( '/#.*/', '', $url );
@@ -3760,6 +3833,7 @@ class API {
 			self::isHostOf( $parts['host'], "archive.ph" )
 		) {
 			$resolvedData = self::resolveArchiveIsURL( $url, $force );
+			if ( empty( $resolvedData['archive_url'] ) ) return false;
 			$data['iarchive_url'] = $resolvedData['archive_url'];
 			$data['invalid_archive'] = true;
 		} elseif ( self::isHostOf( $parts['host'], "mementoweb.org" ) ) {
@@ -3768,6 +3842,7 @@ class API {
 			$resolvedData = self::resolveMegalodonURL( $url );
 		} elseif ( self::isHostOf( $parts['host'], "webcitation.org" ) ) {
 			$resolvedData = self::resolveWebCiteURL( $url, $force );
+			if ( empty( $resolvedData['archive_url'] ) ) return false;
 			$data['iarchive_url'] = $resolvedData['archive_url'];
 			$data['invalid_archive'] = true;
 		} elseif ( self::isHostOf( $parts['host'], "yorku.ca" ) ) {
@@ -3816,6 +3891,7 @@ class API {
 			$resolvedData = self::resolveLACURL( $url );
 		} elseif ( self::isHostOf( $parts['host'], "webcache.googleusercontent.com" ) ) {
 			$resolvedData = self::resolveGoogleURL( $url );
+			if ( empty( $resolvedData['archive_url'] ) ) return false;
 			$data['iarchive_url'] = $resolvedData['archive_url'];
 			$data['invalid_archive'] = true;
 		} elseif ( self::isHostOf( $parts['host'], "nla.gov.au" ) ) {
@@ -3844,6 +3920,9 @@ class API {
 				$data['invalid_archive'] = true;
 			}
 		} else return false;
+		if ( !is_array( $resolvedData ) ||
+			( isset( $resolvedData['url'] ) && !is_string( $resolvedData['url'] ) ) ||
+			( isset( $resolvedData['archive_url'] ) && !is_string( $resolvedData['archive_url'] ) ) ) return false;
 		if ( !isset( $resolvedData['archive_partially_validated'] ) ) {
 			if ( empty( $resolvedData['url'] ) ) return false;
 			if ( empty( $resolvedData['archive_url'] ) ) return false;
@@ -3865,7 +3944,18 @@ class API {
 		if ( isset( $resolvedData['converted_encoding_only'] ) ) {
 			$data['converted_encoding_only'] = $resolvedData['converted_encoding_only'];
 		}
-		if ( !empty( $resolvedData['url'] ) && self::isArchive( $resolvedData['url'], $temp ) ) {
+		if ( !empty( $resolvedData['url'] ) && self::resolveArchiveChain( $resolvedData['url'], $temp, false, $seen ) ) {
+			if ( empty( $temp['url'] ) ) {
+				$data['archive_partially_validated'] = true;
+				$data['invalid_archive'] = true;
+				$data['archive_url'] = $url;
+				$data['archive_time'] = 'x';
+				$data['archive_type'] = 'invalid';
+				$data['old_archive'] = $url;
+				$data['iarchive_url'] = $url;
+				unset( $data['url'], $data['archive_host'] );
+				return true;
+			}
 			$data['url'] = $checkIfDead->sanitizeURL( $temp['url'], true );
 			if ( !isset( $temp['invalid_archive'] ) && isset( $data['invalid_archive'] ) ) {
 				$resolvedData['archive_url'] = $temp['archive_url'];
@@ -4151,7 +4241,10 @@ class API {
 	public static function resolveWebCiteURL( $url, $force ) {
 		$checkIfDead = new CheckIfDead();
 		$returnArray = [];
+		$visited = [];
 		webcitebegin:
+		if ( !self::acceptResolverURL( $url, $visited ) ) return [];
+		unset( $oldurl, $timestamp, $args );
 		// Try and decode the information from the URL first
 		if ( preg_match( '/\/\/(?:www\.)?webcitation.org\/(query|\S*?)\?(\S+)/i', $url, $match ) ) {
 			if ( $match[1] != "query" ) {
@@ -4161,8 +4254,10 @@ class API {
 				} else $timestamp = substr( $match[1], 0, 10 );
 			} else {
 				$args = explode( '&', $match[2] );
+				$temp = [];
 				foreach ( $args as $arg ) {
 					$arg = explode( '=', $arg, 2 );
+					if ( !isset( $arg[1] ) ) continue;
 					$temp[urldecode( $arg[0] )] = urldecode( $arg[1] );
 				}
 				$args = $temp;
@@ -4249,11 +4344,11 @@ class API {
 		if ( $webciteURL !== false ) {
 			$returnArray['archive_url'] =
 				$webciteURL . "?url=" . $checkIfDead->sanitizeURL( $returnArray['url'], true );
-		} elseif ( $webciteID !== false ) {
+		} elseif ( is_string( $webciteID ) && ( $encodedID = self::toBase( $webciteID, 62 ) ) !== '' ) {
 			$returnArray['archive_url'] =
-				"https://www.webcitation.org/" . self::toBase( $webciteID, 62 ) . "?url=" .
+				"https://www.webcitation.org/" . $encodedID . "?url=" .
 				$checkIfDead->sanitizeURL( $returnArray['url'] );
-		}
+		} else return [];
 		$returnArray['archive_host'] = "webcite";
 		$returnArray['convert_archive_url'] = true;
 		DB::accessArchiveCache( $url, $returnArray['archive_url'] );
@@ -4296,15 +4391,24 @@ class API {
 	 * @return string New base number
 	 */
 	public static function toBase( $num, $b = 62 ) {
-		$base = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-		$r = $num % $b;
-		$res = $base[$r];
-		$q = floor( $num / $b );
-		while ( $q ) {
-			$r = $q % $b;
-			$q = floor( $q / $b );
-			$res = $base[$r] . $res;
+		if ( !is_int( $b ) || $b < 2 || $b > 62 ) return '';
+		if ( is_string( $num ) ) {
+			if ( !preg_match( '/^[0-9]+$/D', $num ) ) return '';
+			$digits = ltrim( $num, '0' );
+			$num = (int)$digits;
+			if ( $digits !== '' && (string)$num !== $digits ) return '';
+		} elseif ( is_float( $num ) ) {
+			// The generator also passes whole numbers returned by floor().
+			if ( !is_finite( $num ) || $num < 0 || (float)(int)$num !== $num ) return '';
+			$num = (int)$num;
 		}
+		if ( !is_int( $num ) || $num < 0 ) return '';
+		$base = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+		$res = '';
+		do {
+			$res = $base[$num % $b] . $res;
+			$num = intdiv( $num, $b );
+		} while ( $num );
 
 		return $res;
 	}
@@ -5581,7 +5685,9 @@ class API {
 	 */
 	public static function resolveWikiwixURL( $url, $force ) {
 		$returnArray = [];
+		$visited = [];
 		wikiwixbegin:
+		if ( !self::acceptResolverURL( $url, $visited ) ) return [];
 		if ( preg_match( '/archive\.wikiwix\.com\/cache\/(\d{14})\/(.*)/i', $url, $match ) ) {
 			$returnArray['archive_url'] = $url;
 			$returnArray['url'] = $match[2];
@@ -5614,7 +5720,9 @@ class API {
 			$data = self::makeHTTPRequest( $returnArray['archive_url'], [], false, false, [], [], $metricsArray, 10 );
 			if ( $data == "can't connect db" ) return [];
 			$data = json_decode( $data, true );
-			if ( $data['status'] >= 400 ) return [];
+			if ( !is_numeric( $data['status'] ?? null ) || $data['status'] >= 400 ||
+				!is_numeric( $data['timestamp'] ?? null ) || !is_string( $data['longformurl'] ?? null ) ||
+				empty( $data['longformurl'] ) ) return [];
 			$returnArray['url'] = $match[1];
 			$returnArray['archive_time'] = $data['timestamp'];
 			$returnArray['archive_url'] = $data['longformurl'];
@@ -5625,6 +5733,13 @@ class API {
 		}
 
 		return $returnArray;
+	}
+
+	private static function acceptResolverURL( $url, &$visited ) {
+		if ( !is_string( $url ) || trim( $url ) === '' || preg_match( '/[\x00-\x1f\x7f]/', $url ) ||
+			count( $visited ) >= 5 || isset( $visited[$url] ) ) return false;
+		$visited[$url] = true;
+		return true;
 	}
 
 	/**
@@ -5642,7 +5757,10 @@ class API {
 	 */
 	public static function resolveFreezepageURL( $url, $force = false ) {
 		if ( !$force && ( $newURL = DB::accessArchiveCache( $url ) ) !== false ) {
-			$data = unserialize( $newURL, [ 'allowed_classes' => false ] );
+			if ( !is_string( $newURL ) ) return [];
+			$data = @unserialize( $newURL, [ 'allowed_classes' => false ] );
+			if ( !is_array( $data ) || !is_string( $data['url'] ?? null ) ||
+				!is_string( $data['archive_url'] ?? null ) || !is_numeric( $data['archive_time'] ?? null ) ) return [];
 			$data['fast_resolve'] = true;
 
 			return $data;
@@ -5905,20 +6023,26 @@ class API {
 		}
 		if ( empty( $urls ) ) return $returnArray;
 		// Use the database to execute the search if available
-		if ( USEWIKIDB !== false && !empty( REVISIONTABLE ) && !empty( TEXTTABLE ) && ( $db = mysqli_init() ) &&
-			mysqli_real_connect( $db, WIKIHOST, WIKIUSER, WIKIPASS, WIKIDB, WIKIPORT, '', ( WIKIDBSSL ?
-				MYSQLI_CLIENT_SSL : 0 )
-			)
-		) {
-			$query = "SELECT * FROM " . DB::quoteIdentifier( DB ) . "." . REVISIONTABLE . " JOIN " . TEXTTABLE . " ON " . REVISIONTABLE . ".rev_id = "
-				. TEXTTABLE . ".old_id WHERE " . REVISIONTABLE . ".rev_page = " . $this->pageid .
-				" ORDER BY rev_id ASC;";
+		$db = false;
+		if ( USEWIKIDB !== false && !empty( REVISIONTABLE ) && !empty( TEXTTABLE ) ) {
+			$db = self::connectWikiDatabase();
+		}
+		if ( $db !== false ) {
+			$query = self::revisionHistoryQuery( $this->pageid );
 			if ( IAVERBOSE ) echo "Making query: $query\n";
-			$res = mysqli_query( $db, $query, MYSQLI_USE_RESULT );
-			while ( $row = mysqli_fetch_assoc( $res ) ) {
+			try {
+				$res = mysqli_query( $db, $query, MYSQLI_USE_RESULT );
+			} catch ( mysqli_sql_exception $e ) {
+				// Strict mysqli reports query failures as exceptions. Fall back to the API in either mode.
+				$res = false;
+			}
+			while ( $res !== false && ( $row = mysqli_fetch_assoc( $res ) ) ) {
 				$flags = explode( ',', $row['old_flags'] );
+				// Unreadable earlier revisions make later matches unreliable. Ask the API for the remaining URLs.
+				if ( in_array( 'external', $flags, true ) ) break;
 				if ( in_array( 'gzip', $flags ) ) {
-					$text = gzinflate( $row['old_text'] );
+					$text = @gzinflate( $row['old_text'] );
+					if ( $text === false ) break;
 				} else {
 					$text = $row['old_text'];
 				}
@@ -5932,7 +6056,7 @@ class API {
 					}
 				}
 			}
-			mysqli_free_result( $res );
+			if ( $res !== false ) mysqli_free_result( $res );
 			unset( $res );
 			mysqli_close( $db );
 			if ( empty( $urls ) ) {
@@ -5941,8 +6065,6 @@ class API {
 				echo "ERROR: Not all URLs were found in the revision history with the DB.  Re-attempting with API.\n";
 			}
 		} elseif ( USEWIKIDB !== false ) {
-			if ( isset( $db ) && $db instanceof mysqli ) mysqli_close( $db );
-			unset( $db );
 			echo "ERROR: Wiki database usage failed.  Defaulting to API Binary search...\n";
 		}
 		// Retrieve page history of page if not already saved.  No page text is saved.
@@ -6059,8 +6181,6 @@ class API {
 				'rvendid' => $this->history[$bounds['upper']]['revid'],
 				'titles' => $this->page
 			];
-			$get = http_build_query( $params );
-			if ( IAVERBOSE ) echo "Making query $get\n";
 			$metricsArray = [
 				'name' => WIKIFARM,
 				'group_fields' => [
@@ -6072,37 +6192,72 @@ class API {
 				'aggregation_fields' => [
 				]
 			];
-			$data = self::makeHTTPRequest( API, $params, false, true, [], [], $metricsArray );
-			$data = json_decode( $data, true );
-			// Another error check
-			$revisions = null;
-			if ( isset( $data['query']['pages'] ) ) {
-				foreach ( $data['query']['pages'] as $template ) {
-					if ( isset( $template['revisions'] ) ) {
-						$revisions = $template['revisions'];
-					} else $revisions = null;
-				}
-			} else $revisions = null;
-			// Run through each URL from within the range group.
+			$pending = [];
 			foreach ( $processArray as $tid2 => $tmp ) {
-				if ( $tmp['useQuery'] !== $tid ) continue;
-				if ( is_null( $revisions ) ) {
-					continue;
-				}
-				$time = null;
-				foreach ( $revisions as $revision ) {
-					if ( !isset( $revision['slots']['main']['*'], $revision['timestamp'] ) ) continue;
-					if ( preg_match( $urlPatterns[$tid2], $revision['slots']['main']['*'] ) === 1 ) {
-						$time = strtotime( $revision['timestamp'] ) ?: null;
-						break;
+				if ( $tmp['useQuery'] === $tid ) $pending[$tid2] = $urlPatterns[$tid2];
+			}
+			$resume = [];
+			$seen = [];
+			do {
+				$data = $this->fetchRevisionBatch( $params + $resume, $metricsArray );
+				if ( !is_array( $data ) || isset( $data['error'] ) ) break;
+				$pages = $data['query']['pages'] ?? [];
+				if ( !is_array( $pages ) ) break;
+				foreach ( $pages as $page ) {
+					if ( !is_array( $page['revisions'] ?? null ) ) continue;
+					foreach ( $page['revisions'] as $revision ) {
+						$text = $revision['slots']['main']['*'] ?? null;
+						if ( !is_string( $text ) || !is_string( $revision['timestamp'] ?? null ) ) continue;
+						$timestamp = strtotime( $revision['timestamp'] );
+						if ( $timestamp === false ) continue;
+						foreach ( $pending as $id => $pattern ) {
+							if ( preg_match( $pattern, $text ) === 1 ) {
+								$returnArray[$id] = $timestamp;
+								unset( $pending[$id] );
+							}
+						}
+						if ( !$pending ) break 2;
 					}
 				}
-				// We have the timestamp of the URL's addition.
-				$returnArray[$tid2] = $time;
-			}
+				$resume = $data['continue'] ?? [];
+				if ( !is_array( $resume ) || !$resume || count( $seen ) >= 10000 ) break;
+				foreach ( $resume as $value ) {
+					if ( !is_string( $value ) && !is_int( $value ) ) break 2;
+				}
+				ksort( $resume );
+				$key = json_encode( $resume );
+				if ( $key === false || isset( $seen[$key] ) ) break;
+				$seen[$key] = true;
+			} while ( $pending );
 		}
 
 		return $returnArray;
+	}
+
+	/** Connect to the wiki database, leaving the API available if the connection fails. */
+	protected static function connectWikiDatabase() {
+		try {
+			$db = mysqli_init();
+			if ( !$db || !mysqli_real_connect( $db, WIKIHOST, WIKIUSER, WIKIPASS, WIKIDB, WIKIPORT, '',
+			                                  WIKIDBSSL ? MYSQLI_CLIENT_SSL : 0 ) ) return false;
+
+			return $db;
+		} catch ( mysqli_sql_exception $e ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Read the legacy revision/text schema in the selected wiki database.
+	 * Newer MediaWiki schemas use slots/content; a failed legacy query falls back to the API.
+	 */
+	protected static function revisionHistoryQuery( $pageID ) {
+		$revision = DB::quoteIdentifier( REVISIONTABLE );
+		$text = DB::quoteIdentifier( TEXTTABLE );
+
+		return "SELECT r.rev_timestamp, t.old_flags, t.old_text FROM $revision AS r " .
+			"JOIN $text AS t ON r.rev_text_id = t.old_id WHERE r.rev_page = " . (int)$pageID .
+			" ORDER BY r.rev_timestamp ASC, r.rev_id ASC";
 	}
 
 	/**
@@ -6118,7 +6273,14 @@ class API {
 	 */
 	public function logCentralAPI( $magicwords ) {
 		if ( LOGAPI === true && self::isEnabled() && DISABLEEDITS === false ) {
-			$url = $this->getConfigText( APICALL, $magicwords );
+			// The values go into a URL, so encode them.  Otherwise a page title could add or override query parameters.
+			// Timestamps stay as they are, because getConfigText() formats those itself.
+			$urlMagicWords = [];
+			foreach ( $magicwords as $magicword => $value ) {
+				$urlMagicWords[$magicword] = is_string( $value ) && stripos( $magicword, 'timestamp' ) === false ?
+					rawurlencode( $value ) : $value;
+			}
+			$url = $this->getConfigText( APICALL, $urlMagicWords );
 			if ( is_null( self::$globalCurl_handle ) ) self::initGlobalCurlHandle();
 			curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPGET, 1 );
 			curl_setopt( self::$globalCurl_handle, CURLOPT_POST, 0 );

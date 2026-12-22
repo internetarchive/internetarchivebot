@@ -524,6 +524,7 @@
   "viewbotqueue": "This permission grants users the ability to view the bot queue of all bot jobs.",
   "viewfpreviewpage": "This permission grants users the ability to access all the reported false positives.",
   "viewmetricspage": "This permission grants users the ability to access the bot's performance metrics.",
+  "viewwikiconfig": "This permission grants users the ability to read a wiki's bot configuration and citation rules through the API.",
   "whitelistdomains": "This permission grants users the ability to permalive entire domains encountered by the bot.",
   "whitelisturls": "This permission grants users the ability to permalive a URL encountered by the bot.",
   "selectall": "Select All",

@@ -149,6 +149,10 @@ if ( !empty( $loadedArguments['action'] ) ) {
 		case "runpages":
 			loadRunPages( $jsonOut );
 			break;
+		case "getwikiconfig":
+			if ( !$oauthObject->isLoggedOn() ) dieAuthError();
+			loadWikiConfigData( $jsonOut );
+			break;
 		case "statistics":
 			loadStats( $jsonOut );
 			break;

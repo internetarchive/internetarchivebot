@@ -31,7 +31,7 @@ if ( !empty( $argv[2] ) ) {
 
 require_once 'Core/init.php';
 
-$checkIfDead = new CheckIfDead( 30, 60, UA, true, true );
+$checkIfDead = new PublicCheckIfDead( 30, 60, UA, true, true );
 
 $isDead = $checkIfDead->isLinkDead( $argv[1] );
 

@@ -1823,10 +1823,11 @@ class CiteMap {
 			}
 		}
 
-		if ( !empty( $toLookup ) )
-			if ( empty( $citoidData['template_data'] ) ) $citoidData['template_data'] = [];
-			$citoidData['template_data'] =
-				@array_replace( $citoidData['template_data'], API::getTemplateData( $toLookup ) );
+		if ( !empty( $toLookup ) ) {
+			$citoidData['template_data'] = array_replace(
+				$citoidData['template_data'] ?? [], API::getTemplateData( $toLookup )
+			);
+		}
 
 		$toPreload = [];
 		if ( !empty( $citoidData['template_data'] ) ) foreach ( $citoidData['template_data'] as $template => $exists ) {
@@ -2120,6 +2121,12 @@ class CiteMap {
 	}
 
 	public function fillVariables( $linkDetails, $string ) {
+		// Expand embedded tokens once. Never interpret the replacement as another template.
+		if ( preg_match( '/[{}]/', $string ) && !preg_match( '/^\\{[^{}]*\\}\\z/', $string ) ) {
+			return preg_replace_callback( '/\\{[^{}]*\\}/', function ( $match ) use ( $linkDetails ) {
+				return $this->fillVariables( $linkDetails, $match[0] );
+			}, $string );
+		}
 		switch ( $string ) {
 			case "{epochbase62}":
 			case "{epoch}":
@@ -2131,24 +2138,16 @@ class CiteMap {
 			default:
 				$type = self::seekServiceType( $string );
 				if ( $type !== false ) {
-					$customValues = $type['customValues'];
+					$customValues = $type['customValues'] ?? false;
 					$type = $type['type'];
 				} elseif ( strpos( $string, '{timestamp:' ) === 0 ) {
-					if ( preg_match( '/\{.*?\}/', $string, $variable ) && $variable[0] !== $string ) {
-						$string = str_replace( $variable[0], $this->fillVariables( $linkDetails, $variable[0] ) );
-					} else {
-						$type = 'timestamp';
-						$customValues['format'] = substr( $string, 11, strlen( $string ) - 12 );
-					}
+					$type = 'timestamp';
+					$customValues['format'] = substr( $string, 11, strlen( $string ) - 12 );
 				}
 				break;
 		}
 
 		if ( $type == false ) {
-			while ( preg_match( '/\{.*?\}/', $string, $variable ) ) {
-				$string = str_replace( $variable[0], $this->fillVariables( $linkDetails, $variable[0] ) );
-			}
-
 			return $string;
 		} else {
 			if ( $customValues === false ) {
@@ -2183,6 +2182,7 @@ class CiteMap {
 						if ( !isset( $linkDetails['mirco_archive_time'] ) ) return $string;
 						$value = $linkDetails['mirco_archive_time'];
 					} else {
+						if ( !isset( $linkDetails['archive_time'] ) ) return $string;
 						$value = $linkDetails['archive_time'];
 					}
 					if ( strpos( $string, 'base62' ) !== false ) {

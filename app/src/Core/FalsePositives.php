@@ -79,28 +79,7 @@ class FalsePositives {
 					if ( !is_numeric( $tid ) ) continue;
 					if ( !isset( $link['newdata'] ) ) continue;
 
-					$breakout = false;
-					foreach ( $lastRevLinks as $revLink ) {
-						if ( !is_array( $revLink ) ) continue;
-						if ( $revLink['link_type'] == "reference" ) {
-							foreach ( $revLink['reference'] as $ttid => $oldLink ) {
-								if ( !is_numeric( $ttid ) ) continue;
-								if ( isset( $oldLink['ignore'] ) ) continue;
-
-								if ( $oldLink['url'] == $link['url'] ) {
-									$breakout = true;
-									break;
-								}
-							}
-						} else {
-							if ( isset( $revLink[$revLink['link_type']]['ignore'] ) ) continue;
-							if ( $revLink[$revLink['link_type']]['url'] == $link['url'] ) {
-								$oldLink = $revLink[$revLink['link_type']];
-								break;
-							}
-						}
-						if ( $breakout === true ) break;
-					}
+					$oldLink = API::findRevisionLink( $lastRevLinks, $link['url'] );
 
 					if ( is_array( $oldLink ) ) {
 						if ( API::isReverted( $oldLink, $link ) ) {
@@ -111,28 +90,7 @@ class FalsePositives {
 			} else {
 				$link = $newlink[$newlink['link_type']];
 
-				$breakout = false;
-				foreach ( $lastRevLinks as $revLink ) {
-					if ( !is_array( $revLink ) ) continue;
-					if ( $revLink['link_type'] == "reference" ) {
-						foreach ( $revLink['reference'] as $ttid => $oldLink ) {
-							if ( !is_numeric( $ttid ) ) continue;
-							if ( isset( $oldLink['ignore'] ) ) continue;
-
-							if ( $oldLink['url'] == $link['url'] ) {
-								$breakout = true;
-								break;
-							}
-						}
-					} else {
-						if ( isset( $revLink[$revLink['link_type']]['ignore'] ) ) continue;
-						if ( $revLink[$revLink['link_type']]['url'] == $link['url'] ) {
-							$oldLink = $revLink[$revLink['link_type']];
-							break;
-						}
-					}
-					if ( $breakout === true ) break;
-				}
+				$oldLink = API::findRevisionLink( $lastRevLinks, $link['url'] );
 
 				if ( is_array( $oldLink ) ) {
 					if ( API::isReverted( $oldLink, $link ) ) {
@@ -159,7 +117,8 @@ class FalsePositives {
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
 	 */
 	public function isLikelyFalsePositive( $id, $link, &$makeModification = true ) {
-		if ( is_null( $makeModification ) ) $makeModification = true;
+		// This output belongs to the current link, even when the caller reuses the variable.
+		$makeModification = true;
 		if ( $this->commObject->db->dbValues[$id]['live_state'] == 0 ) {
 			if ( $link['has_archive'] === true ) return false;
 			if ( $link['tagged_dead'] === true ) {

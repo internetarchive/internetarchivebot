@@ -1273,7 +1273,7 @@ function loadFPReporter() {
 		$bodyHTML->assignElement( "fplistbullet3", ( empty( $urlList ) ? "&mdash;" : $urlList ) );
 		if ( empty( $urlList ) ) $bodyHTML->assignElement( "reporteddisplay", "none" );
 		$urls = array_diff( $urls, $alreadyReported, $notfound, $notDead );
-		$checkIfDead = new CheckIfDead();
+		$checkIfDead = new PublicCheckIfDead();
 		$results = $checkIfDead->areLinksDead( $urls );
 		$errors = $checkIfDead->getErrors();
 		$whitelisted = [];
@@ -4771,6 +4771,69 @@ function loadConfigWiki( $fromSystem = false ) {
 	$bodyHTML->finalize();
 	$mainHTML->assignElement( "tooltitle", "{{{configurewikihead}}}" );
 	$mainHTML->assignElement( "body", $bodyHTML->getLoadedTemplate() );
+}
+
+/**
+ * Return a wiki's bot behavior settings, citation defaults and citation template rules, read-only, for the API.
+ * These are what the wiki configuration page shows.  Tools that edit pages before the bot visits
+ * them need to know how the bot will treat those pages, for example whether a dead link tag is
+ * trusted (tag_override) or which citation parameter values count as dead.
+ * Only the wiki's own settings are returned, never the default wiki's: the configuration page offers
+ * those as a starting point, but the bot does not use them.  The bot does not run on a wiki until every
+ * required setting is stored, so configured is false and missingsettings names the gaps until then.
+ * Nothing is written: the maps are read straight from the database, without CiteMap::getMaps(),
+ * which fills in missing rules and saves them.
+ */
+function loadWikiConfigData( &$jsonOut ) {
+	global $accessibleWikis;
+	if ( !validatePermission( "viewwikiconfig", false, $jsonOut ) ) return false;
+	if ( !defined( 'WIKIPEDIA' ) || !isset( $accessibleWikis[WIKIPEDIA] ) ) {
+		$jsonOut['requesterror'] = "404";
+		$jsonOut['errormessage'] = "Unknown wiki.  Use the wiki parameter to name one the bot runs on.";
+
+		return false;
+	}
+	$jsonOut['wiki'] = WIKIPEDIA;
+
+	$configuration = DB::getConfiguration( WIKIPEDIA, "wikiconfig" );
+	$jsonOut['missingsettings'] = API::getMissingConfiguration( $configuration );
+	$jsonOut['configured'] = empty( $jsonOut['missingsettings'] );
+	$jsonOut['wikiconfig'] = [];
+	foreach ( $configuration as $key => $value ) {
+		$jsonOut['wikiconfig'][$key] = exportConfigValue( $value );
+	}
+	// As in API::fetchConfiguration(): on farms that already save new links to the Wayback Machine,
+	// the bot never submits live links, whatever the wiki has stored.
+	if ( defined( 'FARMAUTOARCHIVES' ) && FARMAUTOARCHIVES ) $jsonOut['wikiconfig']['archive_alive'] = 0;
+
+	// CiteMap keeps the wiki's citation defaults beside the per-template rules, under reserved names:
+	// the default map for every cite template, the template used when converting links to citations,
+	// and the default archive title, as the citation rules page shows them.  __UPDATED__ only times
+	// CiteMap's own refreshes.
+	$jsonOut['citationdefaults'] = [ 'template' => null, 'title' => null, 'map' => null ];
+	$jsonOut['citationrules'] = [];
+	$rules = DB::getConfiguration( WIKIPEDIA, "citation-rules" );
+	$reserved = [ '__TEMPLATE__' => 'template', '__TITLE__' => 'title', '__GLOBAL__' => 'map' ];
+	if ( !empty( $rules ) ) foreach ( $rules as $name => $value ) {
+		if ( $name == '__UPDATED__' ) continue;
+		if ( isset( $reserved[$name] ) ) {
+			$jsonOut['citationdefaults'][$reserved[$name]] = exportConfigValue( $value );
+		} else {
+			$jsonOut['citationrules'][$name] = exportConfigValue( $value );
+		}
+	}
+
+	return true;
+}
+
+// A CiteMap becomes its map string, as the configuration pages show it, and its parsed map.
+function exportConfigValue( $value ) {
+	if ( $value instanceof CiteMap ) {
+		return [ 'mapstring' => $value->getString(), 'map' => $value->getMap() ];
+	}
+	if ( is_object( $value ) ) return null;
+
+	return $value;
 }
 
 function loadRunPages( &$jsonOut = false ) {

@@ -544,6 +544,7 @@
 	"viewbotqueue": "Permission description",
 	"viewfpreviewpage": "Permission description",
 	"viewmetricspage": "Permission description allowing access to the bot's performance-measurement page.",
+	"viewwikiconfig": "Permission description",
 	"whitelistdomains": "Permission description. \"Permalive\" must be consistent with {{msg-wm|Iabot-whitelisted}}.",
 	"whitelisturls": "Permission description",
 	"selectall": "Option to select all checkboxes",
