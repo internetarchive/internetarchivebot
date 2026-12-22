@@ -331,7 +331,7 @@ class PublicCheckIfDead extends CheckIfDead {
 			if ( $embedded !== false ) return static::isPublicAddress( inet_ntop( $embedded ) );
 		}
 		foreach ( self::NON_PUBLIC_RANGES as $range ) {
-			list( $network, $bits ) = explode( '/', $range );
+			[ $network, $bits ] = explode( '/', $range );
 			$network = inet_pton( $network );
 			if ( strlen( $network ) != strlen( $packed ) ) continue;
 			$bytes = intdiv( $bits, 8 );

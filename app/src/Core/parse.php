@@ -635,7 +635,9 @@ class Parser {
 			$toWhitelist = [];
 			$toReport = [];
 			foreach ( $toCheck as $id => $url ) {
-				if ( $results[$url] !== true ) {
+				// Only a link that was seen working resets its domain.  One that could not be judged (null), for example because
+				// the site turns our checker away, goes to the reviewers like a dead one.
+				if ( ( $results[$url] ?? null ) === false ) {
 					$toReset[] = $url;
 				} else {
 					if ( !in_array( $url, $whitelisted ) ) {
@@ -647,7 +649,7 @@ class Parser {
 				$tid = array_search( $report, $toCheck );
 				if ( $this->dbObject->insertFPReport( WIKIPEDIA, $toCheckMeta[$tid]['user_link_id'],
 				                                     $this->commObject->db->dbValues[$tid]['url_id'],
-				                                     CHECKIFDEADVERSION, $errors[$report]
+				                                     CHECKIFDEADVERSION, $errors[$report] ?? "INCONCLUSIVE"
 				) ) {
 					$this->dbObject->insertLogEntry( "global", WIKIPEDIA, "fpreport", "report",
 					                                 $this->commObject->db->dbValues[$tid]['url_id'], $report,
@@ -4040,15 +4042,6 @@ class Parser {
 			}
 		}
 		[ $results, $errors, $details ] = $this->checkLinksWithinHostBudget( $toCheck );
-		// A rate-limited request (HTTP 429) says nothing about whether the page exists.  Count it as inconclusive, so the
-		// stored state stays as it is and the link gets checked again next time.
-		foreach ( $toCheck as $url ) {
-			if ( isset( $results[$url] ) && $results[$url] === true &&
-			    ( ( isset( $details[$url]['http_code'] ) && $details[$url]['http_code'] == 429 ) ||
-			      ( isset( $errors[$url] ) && $errors[$url] == "RESPONSE CODE: 429" ) ) ) {
-				$results[$url] = null;
-			}
-		}
 		$externalIP = file_get_contents( "http://ipecho.net/plain" );
 		$hostName = gethostname();
 
