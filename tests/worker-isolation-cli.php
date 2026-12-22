@@ -68,10 +68,15 @@ if ( ( $argv[1] ?? '' ) === '--fixture' ) {
 			$revisions = array_fill_keys( $ids, 1 );
 			return array_fill_keys( $ids, 'wikitext' );
 		}
-		public static function analyzeWorkerPage( $title, $id, $config, $cached ) {
+		public static function analyzeWorkerPage( $title, $id, $config, $cached = false, &$failure = null ) {
+			$failure = null;
 			$GLOBALS['attempts'][] = $id;
 			$outcome = $GLOBALS['input']['outcomes'][$id] ?? 'success';
 			if ( $outcome === 'exception' ) return null;
+			if ( $outcome === 'type' || $outcome === 'other' ) {
+				$failure = 'TypeError:parser.php:' . ( $outcome === 'type' ? 10 : 20 );
+				return null;
+			}
 			if ( $outcome === 'false' ) return false;
 			return [
 				'pagemodified' => true, 'linksanalyzed' => 1, 'linksarchived' => 1,
@@ -157,6 +162,19 @@ checkCli( $emptyTail['attempts'] === [ 1, 2, 3 ], 'Empty batch reset circuit bre
 $limit = runCli( [ [ 1, 2 ] ], [ 1 => 'exception' ], [], [ 'limited' => true, 'limit' => 1 ] );
 checkCli( $limit['status'] === 1 && !$limit['ended'] && $limit['attempts'] === [ 1 ] && savedPage( $limit ) === 1,
 	'Limited-run failure discarded or ignored limit' );
+
+$first = runCli( [ [ 1, 2 ] ], [ 2 => 'type' ] );
+$second = runCli( [], [ 2 => 'type' ], $first['state'] );
+checkCli( $second['status'] === 1 && savedPage( $second ) === 2, 'Second failure advanced cursor' );
+$changed = runCli( [], [ 2 => 'other' ], $second['state'] );
+checkCli( $changed['status'] === 1 && !$changed['ended'], 'Different error skipped' );
+$third = runCli( [], [ 2 => 'type' ], $second['state'] );
+checkCli( $third['status'] === 0 && $third['ended'] && analyzed( $third ) === 1 &&
+	$third['attempts'] === [ 2 ], 'Repeated trailing failure did not advance safely' );
+for ( $i = 0; $i < 3; $i++ ) {
+	$tail = runCli( [], [ 2 => 'exception' ], $tail['state'] );
+	checkCli( $tail['status'] === 1 && savedPage( $tail ) === 2, 'Service failure abandoned' );
+}
 
 $writeFailure = runCli( [ [ 1, 2 ] ], [], [], [ 'failWrite' => 2 ] );
 checkCli( $writeFailure['status'] === 1 && !$writeFailure['ended'] && $writeFailure['attempts'] === [ 1 ],

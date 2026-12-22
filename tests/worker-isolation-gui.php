@@ -82,6 +82,11 @@ if ( ( $argv[1] ?? '' ) === '--fixture' ) {
 			if ( strpos( $sql, 'SELECT * FROM `fixture`.externallinks_botqueuepages' ) === 0 ) {
 				return new FakeResult( array_filter( $state['pages'], function ( $page ) { return $page['status'] === 'wait'; } ) );
 			}
+			if ( preg_match( "/^UPDATE `fixture`.externallinks_botqueue SET run_stats = '([^']+)' WHERE/", $sql, $match ) ) {
+				if ( $GLOBALS['input']['failWrite'] ) return false;
+				$state['stats'] = unserialize( $match[1] );
+				return true;
+			}
 			if ( strpos( $sql, 'UPDATE `fixture`.externallinks_botqueue AS q JOIN' ) === 0 ) {
 				$GLOBALS['updates'][] = $sql;
 				if ( $GLOBALS['input']['failWrite'] ) return false;
@@ -114,10 +119,15 @@ if ( ( $argv[1] ?? '' ) === '--fixture' ) {
 		public static function fetchConfiguration() { return []; }
 		public static function escapeTags( &$config ) {}
 		public static function generateOAuthHeader( ...$args ) { return ''; }
-		public static function analyzeWorkerPage( $title, $id, $config ) {
+		public static function analyzeWorkerPage( $title, $id, $config, $cached = false, &$failure = null ) {
+			$failure = null;
 			$GLOBALS['attempts'][] = $id;
 			$outcome = $GLOBALS['input']['outcomes'][$id] ?? 'success';
 			if ( $outcome === 'exception' ) return null;
+			if ( $outcome === 'type' || $outcome === 'other' ) {
+				$failure = 'TypeError:parser.php:' . ( $outcome === 'type' ? 10 : 20 );
+				return null;
+			}
 			if ( $outcome === 'false' ) return false;
 			return [
 				'pagemodified' => true, 'linksanalyzed' => 1, 'linksarchived' => 1, 'linksrescued' => 1,
@@ -194,6 +204,20 @@ checkGui( array_column( $isolated['state']['pages'], 'rev_id' ) === [ 0, 0, 0, 1
 $tail = runGui( newGuiState( 2 ), [ 2 => 'exception' ] );
 checkGui( $tail['status'] === 4 && $tail['state']['queueStatus'] === 1 && $tail['state']['progress'] === 1 &&
 	$tail['state']['pages'][2]['status'] === 'wait', 'GUI trailing failure was discarded' );
+
+$first = runGui( newGuiState( 2 ), [ 2 => 'type' ] );
+$second = runGui( $first['state'], [ 2 => 'type' ] );
+checkGui( $second['status'] === 4 && $second['state']['progress'] === 1, 'Second failure advanced progress' );
+$changed = runGui( $second['state'], [ 2 => 'other' ] );
+checkGui( $changed['status'] === 4 && $changed['state']['pages'][2]['status'] === 'wait', 'Different error skipped' );
+$third = runGui( $second['state'], [ 2 => 'type' ] );
+checkGui( $third['status'] === 0 && $third['state']['pages'][2]['status'] === 'skipped' &&
+	$third['state']['progress'] === 2 && $third['state']['stats']['pagesanalyzed'] === 1 &&
+	!isset( $third['state']['stats']['tailFailures'] ), 'Repeated GUI error not resolved exactly once' );
+for ( $i = 0; $i < 3; $i++ ) {
+	$tail = runGui( $tail['state'], [ 2 => 'exception' ] );
+	checkGui( $tail['status'] === 4 && $tail['state']['progress'] === 1, 'Service failure abandoned' );
+}
 
 $writeFailure = runGui( newGuiState( 2 ), [ 1 => 'exception' ], true );
 checkGui( $writeFailure['status'] === 4 && $writeFailure['state'] === newGuiState( 2 ),

@@ -204,6 +204,9 @@ while ( true ) {
 
 	$progressCount = $jobData['worker_target'] - $pagesRes->num_rows();
 	$failures = new WorkerFailureTracker();
+	$previousFailures = $runStats['tailFailures'] ?? [];
+	unset( $runStats['tailFailures'] );
+	$tailFailures = [];
 	while ( $page = $pagesRes->fetch_assoc() ) {
 		$runStatus = $jobData['queue_status'];
 		switch ( $runStatus ) {
@@ -312,7 +315,16 @@ while ( true ) {
 			exit( 4 );
 		}
 
-		$stats = API::analyzeWorkerPage( $tpage['title'], $pageID, $config );
+		$stats = API::analyzeWorkerPage( $tpage['title'], $pageID, $config, false, $failure );
+		$entryID = (int)$page['entry_id'];
+		if ( $stats === null ) {
+			$retry = $previousFailures[$entryID] ?? null;
+			if ( WorkerFailureTracker::repeatedFailure( $retry, $pageID, $failure ) ) {
+				$stats = false;
+			} elseif ( $retry !== null ) {
+				$tailFailures[$entryID] = $retry;
+			}
+		}
 		if ( $stats === null ) {
 			$stop = $failures->recordFailure( $page );
 			error_log( 'Consecutive GUI page failures: ' . count( $failures->pending() ) );
@@ -326,6 +338,7 @@ while ( true ) {
 
 		// A normal result confirms progress is possible; only now finalize deferred entries.
 		$resolved = $failures->resolve();
+		$tailFailures = [];
 		$progressCount += count( $resolved ) + 1;
 		$page['status'] = $stats === false ? 'skipped' : 'complete';
 		if ( $stats === false ) {
@@ -343,7 +356,6 @@ while ( true ) {
 
 		// Commit page statuses and aggregate job progress together. Separate writes
 		// could leave completed statistics for entries that are still waiting.
-		$entryID = (int)$page['entry_id'];
 		$resolvedIDs = array_map( function ( $entry ) { return (int)$entry['entry_id']; }, $resolved );
 		$resolvedIDs[] = $entryID;
 		$schema = DB::quoteIdentifier( SECONDARYDB );
@@ -377,8 +389,14 @@ while ( true ) {
 	}
 
 	// Do not report completion while the last failures have not been resolved.
-	// TODO: Distinguish an isolated trailing failure from a shared outage with a health check.
 	if ( $failures->pending() ) {
+		if ( $tailFailures || $previousFailures ) {
+			$runStats['tailFailures'] = $tailFailures;
+			$sql = "UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueue SET run_stats = '" .
+				$dbObject->sanitize( serialize( $runStats ) ) . "' WHERE queue_id = $jobID AND queue_status = 1" .
+				" AND assigned_worker = '" . $dbObject->sanitize( $workerName ) . "'";
+			if ( !$dbObject->queryDB( $sql ) ) error_log( "Unable to save retries for job $jobID" );
+		}
 		error_log( "Job $jobID ended with unresolved failures; leaving entries waiting" );
 		sleep( 60 );
 		exit( 4 );

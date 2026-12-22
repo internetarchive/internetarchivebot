@@ -235,7 +235,10 @@ while ( true ) {
 				'revid' => $contentRevisionIDs[$pageID] ?? false
 			] : false;
 			unset( $contentBatch[$pageID] );
-			$stats = API::analyzeWorkerPage( $tpage['title'], $pageID, $config, $cached );
+			$stats = API::analyzeWorkerPage( $tpage['title'], $pageID, $config, $cached, $failure );
+			if ( $stats === null && WorkerFailureTracker::repeatedFailure( $tpage['tailFailure'], $pageID, $failure ) ) {
+				$stats = false;
+			}
 			if ( $stats === null ) {
 				$stop = $failures->recordFailure( $tpage );
 				error_log( 'Consecutive page failures: ' . count( $failures->pending() ) );
@@ -282,8 +285,12 @@ while ( true ) {
 
 	} while ( !empty( $return ) && DEBUG === false && LIMITEDRUN === false );
 	// A trailing failure has no later successful page to establish isolation.
-	// TODO: Use a reliable dependency health check to distinguish an isolated last-page failure from an outage.
 	if ( $failures->pending() ) {
+		// Preserve only the unresolved tail. A limited run may still have unattempted pages.
+		if ( $persistProgress && !LIMITEDRUN && !DEBUG &&
+		     !DB::setCheckpoint( $failures->checkpointBatch( [], $return ) ) ) {
+			error_log( 'Unable to persist trailing failure counts' );
+		}
 		error_log( 'Run ended with unresolved page failures; restarting from first failure' );
 		exit( 1 );
 	}

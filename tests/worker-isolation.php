@@ -48,17 +48,18 @@ $logFile = tempnam( sys_get_temp_dir(), 'iabot-worker-' );
 $oldLog = ini_get( 'error_log' );
 ini_set( 'error_log', $logFile );
 try {
-	checkWorker( API::analyzeWorkerPage( 'Exception', 1, [] ) === null, 'Exception not differentiated' );
+	checkWorker( API::analyzeWorkerPage( 'Exception', 1, [], false, $failure ) === null, 'Exception not differentiated' );
 	checkWorker( !API::workerManagesCheckpoint(), 'Checkpoint ownership leaked after exception' );
 	$before = file_get_contents( $logFile );
 	checkWorker( strpos( $before, 'TypeError: Simulated failure' ) !== false, 'Missing exception message' );
 	checkWorker( strpos( $before, 'Stack trace:' ) !== false && strpos( $before, 'WorkerTestParser->analyzePage()' ) !== false,
 		'Missing stack trace' );
+	checkWorker( strpos( $failure, 'TypeError:' ) === 0, 'Parser failure not identified' );
 	checkWorker( API::analyzeWorkerPage( 'False', 2, [] ) === false, 'Normal false treated as failure' );
 	clearstatcache( true, $logFile );
 	checkWorker( file_get_contents( $logFile ) === $before, 'Normal false was logged as an error' );
 	checkWorker( API::analyzeWorkerPage( 'Unexpected', 3, [] ) === null, 'Unexpected type accepted' );
-	checkWorker( API::analyzeWorkerPage( 'Client constructor', 4, [] ) === null, 'Client constructor failure not isolated' );
+	checkWorker( API::analyzeWorkerPage( 'Client constructor', 4, [], false, $failure ) === null && $failure === null, 'Client constructor failure not isolated' );
 	checkWorker( API::analyzeWorkerPage( 'Parser constructor', 5, [] ) === null, 'Parser constructor failure not isolated' );
 	checkWorker( API::analyzeWorkerPage( 'Cleanup', 6, [] ) === [ 'pagemodified' => false ], 'Cleanup replaced analysis result' );
 	checkWorker( API::analyzeWorkerPage( 'Success', 7, [] ) === [ 'pagemodified' => false ], 'Success after failure lost' );

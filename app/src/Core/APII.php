@@ -319,7 +319,8 @@ class API {
 	}
 
 	/** Return statistics, false for normal non-analysis, or null for an exception. */
-	public static function analyzeWorkerPage( $title, $pageID, $config, $cached = false ) {
+	public static function analyzeWorkerPage( $title, $pageID, $config, $cached = false, &$failure = null ) {
+		$failure = null;
 		$client = null;
 		$previousWorkerAnalysis = self::$workerAnalysis;
 		self::$workerAnalysis = true;
@@ -329,10 +330,15 @@ class API {
 			$parserClass = PARSERCLASS;
 			$client = new $apiClass( $title, $pageID, $config, $cached );
 			$parser = new $parserClass( $client );
+			$analyzing = true;
 			$result = $parser->analyzePage();
 			if ( $result !== false && !is_array( $result ) ) throw new UnexpectedValueException( 'No page statistics' );
 			return $result;
 		} catch ( Throwable $error ) {
+			// Only repeatable parser errors qualify. Keep retrying setup and service exceptions.
+			if ( isset( $analyzing ) && ( $error instanceof TypeError || $error instanceof ArithmeticError ) ) {
+				$failure = get_class( $error ) . ':' . $error->getFile() . ':' . $error->getLine();
+			}
 			self::logWorkerException( $pageID, 'analysis failed', $error );
 			return null;
 		} finally {

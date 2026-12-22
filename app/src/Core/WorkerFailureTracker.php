@@ -10,6 +10,23 @@ class WorkerFailureTracker {
 
 	private $pending = [];
 
+	/** Count matching failures of the same page across worker restarts. */
+	public static function repeatedFailure( &$state, $id, $failure ) {
+		if ( $failure === null ) {
+			$state = null;
+			return false;
+		}
+		$count = 1;
+		if ( is_array( $state ) && ( $state['id'] ?? null ) === $id &&
+		     ( $state['error'] ?? null ) === $failure && in_array( $state['count'] ?? null, [ 1, 2 ], true ) ) {
+			$count += $state['count'];
+		}
+		$state = [ 'id' => $id, 'error' => $failure, 'count' => $count ];
+		if ( $count < self::FAILURE_LIMIT ) return false;
+		error_log( "Skipping page $id after $count identical trailing parser errors: $failure" );
+		return true;
+	}
+
 	public function recordFailure( array $page ) {
 		$this->pending[] = $page;
 		return count( $this->pending ) >= self::FAILURE_LIMIT;
