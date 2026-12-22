@@ -49,7 +49,7 @@ class Parser {
 	/**
 	 * Longest time, in seconds, that parsing one page's links may take
 	 */
-	const PARSE_TIME_LIMIT = 60;
+	private const PARSE_TIME_LIMIT = 60;
 
 	/**
 	 * When the current page parse must stop, as a microtime( true ) value.  False when no parse is running.
