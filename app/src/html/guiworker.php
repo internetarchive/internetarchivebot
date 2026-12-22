@@ -162,11 +162,11 @@ while ( true ) {
 		echo "User data error detected.  Possible DB fault.  Restarting...\n\n";
 		exit( 2 );
 	}
-	$runStats = unserialize( $jobData['run_stats'], [ 'allowed_classes' => false ] );
+	require_once __DIR__ . '/../Core/WorkerCheckpoint.php';
+	$runStats = WorkerCheckpoint::stats( $jobData['run_stats'], true );
 	$progressCount = $jobData['worker_finished'];
 	$progressFinal = $jobData['worker_target'];
 	$runStatus = $jobData['queue_status'];
-	if ( !isset( $runStats['runstart'] ) ) $runStats['runstart'] = time();
 
 	if ( !is_array( $runStats ) ) {
 		echo "Run stats is corrupted.  Killing job and moving on...\n\n";
