@@ -2262,6 +2262,54 @@ function loadURLInterface() {
 	$mainHTML->assignElement( "body", $bodyHTML->getLoadedTemplate() );
 }
 
+/**
+ * Read a domain search that uses ^, $ or *.
+ * ^ and $ tie the search to the start and end of the domain.  * stands for whole parts of a domain only: a leading
+ * "*." means the domain itself or any of its subdomains, and * anywhere else means one or more parts.
+ * Example: "*.example.com$" finds example.com and www.example.com, but not myexample.com or example.com.au.
+ *
+ * @param string $search The search term, in lower case
+ *
+ * @return array|false|null 'regex', a PCRE pattern without delimiters, 'literal', the longest stretch of plain text,
+ *                          and 'length', how many plain characters the search has.  Null if the term has no
+ *                          pattern characters, and false if the pattern is malformed.
+ */
+function parseDomainSearchPattern( $search ) {
+	if ( strpbrk( $search, '^$*' ) === false ) return null;
+	$anchorStart = substr( $search, 0, 1 ) === '^';
+	if ( $anchorStart ) $search = substr( $search, 1 );
+	$anchorEnd = substr( $search, -1 ) === '$';
+	if ( $anchorEnd ) $search = substr( $search, 0, -1 );
+	if ( $search === '' || strpbrk( $search, '^$' ) !== false ) return false;
+
+	$labels = explode( '.', $search );
+	$leadingWildcard = count( $labels ) > 1 && $labels[0] === '*';
+	$regex = $leadingWildcard ? '(?:^|\.)' : '';
+	$literal = $run = '';
+	$length = 0;
+	foreach ( $labels as $index => $label ) {
+		if ( $leadingWildcard && $index === 0 ) continue;
+		if ( $label === '*' ) {
+			$part = '[^.]+(?:\.[^.]+)*';
+			$run = '';
+		} elseif ( strpos( $label, '*' ) !== false ) {
+			// A * inside a part, such as ex*ample, isn't allowed.
+			return false;
+		} else {
+			$part = preg_quote( $label, '/' );
+			$run = $run === '' ? $label : "$run.$label";
+			if ( strlen( $run ) > strlen( $literal ) ) $literal = $run;
+			$length += strlen( $label );
+		}
+		if ( $index > ( $leadingWildcard ? 1 : 0 ) ) $regex .= '\.';
+		$regex .= $part;
+	}
+	if ( $anchorStart && !$leadingWildcard ) $regex = '^' . $regex;
+	if ( $anchorEnd ) $regex .= '$';
+
+	return [ 'regex' => $regex, 'literal' => $literal, 'length' => $length ];
+}
+
 function loadDomainInterface() {
 	global $mainHTML, $userObject, $dbObject, $loadedArguments, $accessibleWikis;
 	$bodyHTML = new HTMLLoader( "domaininterface", $userObject->getLanguage() );
@@ -2274,10 +2322,21 @@ function loadDomainInterface() {
 		$loadedArguments['domainsearch'] = strtolower( $loadedArguments['domainsearch'] );
 		$loadedArguments['domainsearch'] =
 			preg_replace( '/(?:[a-z0-9\+\-\.]*:)?\/\//i', "", $loadedArguments['domainsearch'], 1 );
+		$pattern = parseDomainSearchPattern( $loadedArguments['domainsearch'] );
 		if ( isset( $loadedArguments['exactmatch'] ) && $loadedArguments['exactmatch'] == "on" ) {
 			$searchSQL = "SELECT * FROM " . DB::quoteIdentifier( DB ) . ".externallinks_paywall WHERE `domain` = '" .
 				$dbObject->sanitize( $loadedArguments['domainsearch'] ) . "';";
-		} elseif ( strlen( $loadedArguments['domainsearch'] ) > 4 ) {
+		} elseif ( $pattern === false ) {
+			$mainHTML->setMessageBox( "danger", "{{{domaindataerror}}}", "{{{domainsearchpatterninvalid}}}" );
+			$bodyHTML->assignElement( "domainselectordisplaycontrol", "none" );
+			$bodyHTML->assignElement( "urlformdisplaycontrol", "none" );
+			goto domainfinish;
+		} elseif ( is_array( $pattern ) && $pattern['length'] > 4 ) {
+			// The plain text narrows the rows cheaply, and the pattern then picks the exact matches.
+			$searchSQL = "SELECT * FROM " . DB::quoteIdentifier( DB ) . ".externallinks_paywall WHERE `domain` LIKE '%" .
+				$dbObject->sanitize( addcslashes( $pattern['literal'], '\\%_' ) ) . "%' AND `domain` REGEXP '" .
+				$dbObject->sanitize( $pattern['regex'] ) . "';";
+		} elseif ( $pattern === null && strlen( $loadedArguments['domainsearch'] ) > 4 ) {
 			$searchSQL = "SELECT * FROM " . DB::quoteIdentifier( DB ) . ".externallinks_paywall WHERE `domain` LIKE '%" .
 				$dbObject->sanitize( $loadedArguments['domainsearch'] ) . "%';";
 		} else {
