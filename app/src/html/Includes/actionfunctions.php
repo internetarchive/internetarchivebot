@@ -1024,7 +1024,9 @@ function reportFalsePositive( &$jsonOut = false ) {
 			}
 
 			foreach ( $urls as $id => $url ) {
-				if ( $results[$url] !== true ) {
+				// Only a link that was seen working resets its domain.  One that could not be judged (null), for example because
+				// the site turns our checker away, goes to the reviewers like a dead one.
+				if ( ( $results[$url] ?? null ) === false ) {
 					$toReset[] = $url;
 				} else {
 					if ( !in_array( $url, $whitelisted ) ) $toReport[] = $url;
@@ -1064,7 +1066,7 @@ function reportFalsePositive( &$jsonOut = false ) {
 	}
 	foreach ( $toReport as $report ) {
 		if ( $dbObject->insertFPReport( WIKIPEDIA, $userObject->getUserLinkID(), $URLCache[$report]['url_id'],
-		                               CHECKIFDEADVERSION, $errors[$report]
+		                               CHECKIFDEADVERSION, $errors[$report] ?? "INCONCLUSIVE"
 		)
 		) {
 			$dbObject->insertLogEntry( "global", WIKIPEDIA, "fpreport", "report", $URLCache[$report]['url_id'],

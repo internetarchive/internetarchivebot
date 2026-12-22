@@ -638,7 +638,9 @@ class Parser {
 			$toWhitelist = [];
 			$toReport = [];
 			foreach ( $toCheck as $id => $url ) {
-				if ( $results[$url] !== true ) {
+				// Only a link that was seen working resets its domain.  One that could not be judged (null), for example because
+				// the site turns our checker away, goes to the reviewers like a dead one.
+				if ( ( $results[$url] ?? null ) === false ) {
 					$toReset[] = $url;
 				} else {
 					if ( !in_array( $url, $whitelisted ) ) {
@@ -650,7 +652,7 @@ class Parser {
 				$tid = array_search( $report, $toCheck );
 				if ( $this->dbObject->insertFPReport( WIKIPEDIA, $toCheckMeta[$tid]['user_link_id'],
 				                                     $this->commObject->db->dbValues[$tid]['url_id'],
-				                                     CHECKIFDEADVERSION, $errors[$report]
+				                                     CHECKIFDEADVERSION, $errors[$report] ?? "INCONCLUSIVE"
 				) ) {
 					$this->dbObject->insertLogEntry( "global", WIKIPEDIA, "fpreport", "report",
 					                                 $this->commObject->db->dbValues[$tid]['url_id'], $report,
