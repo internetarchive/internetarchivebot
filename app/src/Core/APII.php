@@ -1267,6 +1267,7 @@ class API {
 			'archive_alive' => 1,
 			'convert_archives' => 1,
 			'convert_archives_encoding' => 1,
+			'leave_archive_urls' => 0,
 			'convert_to_cites' => 1,
 			'mladdarchivetalkonly' => "{link}->{newarchive}",
 			'mltaggedtalkonly' => "{link}",
@@ -1289,11 +1290,13 @@ class API {
 	/**
 	 * The wiki settings named in getDefaultConfiguration() that a wiki does not have to store.
 	 * fetchConfiguration() builds the three archive tag lists itself, from the archive templates.
+	 * Settings added after wikis were set up are listed too, so they fall back to their default instead of
+	 * making every wiki count as not set up.
 	 *
 	 * @return array
 	 */
 	public static function optionalConfigurationKeys() {
-		return [ 'ref_bounds', 'rate_limit', 'archive_tags', 'sarchive_tags', 'aarchive_tags' ];
+		return [ 'ref_bounds', 'rate_limit', 'archive_tags', 'sarchive_tags', 'aarchive_tags', 'leave_archive_urls' ];
 	}
 
 	/**

@@ -3064,6 +3064,8 @@ class Parser {
 										$returnArray['original_url'] = $returnArray['url'] = $match[1];
 									} else $returnArray['original_url'] = $returnArray['url'] = $value;
 									if ( API::isArchive( $returnArray['url'], $returnArray ) ) {
+										// Some wikis' citation templates handle an archive in the URL parameter themselves, so leave the citation as it is.
+										if ( !empty( $this->commObject->config['leave_archive_urls'] ) ) return true;
 										$returnArray['archive_type'] = "invalid";
 										$returnArray['has_archive'] = true;
 										$returnArray['is_archive'] = true;

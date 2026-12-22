@@ -712,6 +712,7 @@
   "archivealivelocked": "Locked off: this wiki's new links are already saved to the Wayback Machine when they're added.",
   "convert_archives": "Convert archives to long-form format",
   "convert_archives_encoding": "Normalize archive URL encoding",
+  "leave_archive_urls": "Leave citations alone when their URL is already an archive",
   "convert_to_cites": "Convert plain links to cite templates",
   "tmladdarchivetalkonly": "Added archive talk-only",
   "tmladdarchivetalkonlyplaceholder": "This is a list item used in the talk-only message to suggest the addition of an archive URL.",

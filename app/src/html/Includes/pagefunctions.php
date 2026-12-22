@@ -4409,6 +4409,11 @@ function loadConfigWiki( $fromSystem = false ) {
 			);
 		} else $bodyHTML->assignElement( "convert_archives_encoding0", "checked" );
 	}
+	if ( isset( $loadedArguments['leave_archive_urls'] ) ) {
+		if ( $loadedArguments['leave_archive_urls'] == 1 ) {
+			$bodyHTML->assignElement( "leave_archive_urls1", "checked" );
+		} else $bodyHTML->assignElement( "leave_archive_urls0", "checked" );
+	}
 	if ( isset( $loadedArguments['convert_to_cites'] ) ) {
 		if ( $loadedArguments['convert_to_cites'] == 1 ) {
 			$bodyHTML->assignElement( "convert_to_cites1", "checked" );
@@ -4686,6 +4691,12 @@ function loadConfigWiki( $fromSystem = false ) {
 			$bodyHTML->assignElement( 'convert_archives_encoding' . $configuration['convert_archives_encoding'],
 				"checked"
 			);
+		}
+		// Wikis that saved their configuration before this setting existed get the default, No.
+		if ( isset( $configuration['leave_archive_urls'] ) ) {
+			$bodyHTML->assignElement( 'leave_archive_urls' . $configuration['leave_archive_urls'], "checked" );
+		} elseif ( !isset( $loadedArguments['leave_archive_urls'] ) ) {
+			$bodyHTML->assignElement( 'leave_archive_urls0', "checked" );
 		}
 		if ( isset( $configuration['convert_to_cites'] ) ) {
 			$bodyHTML->assignElement( 'convert_to_cites' . $configuration['convert_to_cites'], "checked" );

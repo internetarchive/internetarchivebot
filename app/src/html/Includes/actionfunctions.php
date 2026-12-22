@@ -2903,7 +2903,8 @@ function changeConfiguration() {
 			'no_talk_tags'              => 'string', 'paywall_tags' => 'string', 'deadlink_tags' => 'string',
 			'inlang_tags'               => 'string',
 			'verify_dead'               => 'bool', 'archive_alive' => 'bool', 'convert_archives' => 'bool',
-			'convert_archives_encoding' => 'bool', 'convert_to_cites' => 'bool', 'mladdarchivetalkonly' => 'string',
+			'convert_archives_encoding' => 'bool', 'leave_archive_urls' => 'bool', 'convert_to_cites' => 'bool',
+			'mladdarchivetalkonly'      => 'string',
 			'mltaggedtalkonly'          => 'string', 'mltagremovedtalkonly' => 'string', 'mladdarchive' => 'string',
 			'mlmodifyarchive'           => 'string', 'mlfix' => 'string', 'mltagged' => 'string',
 			'mltagremoved'              => 'string', 'mldefault' => 'string', 'plerror' => 'string',
@@ -2987,6 +2988,10 @@ function changeConfiguration() {
 
 							return false;
 						}
+						break;
+					case "leave_archive_urls":
+						// This setting came later, so a form or API client that doesn't send it means "no".
+						if ( !isset( $loadedArguments[$key] ) ) $loadedArguments[$key] = 0;
 						break;
 					case "rate_limit":
 						$loadedArguments[$key] = 0;

@@ -732,6 +732,7 @@
 	"archivealivelocked": "Shown under the archive_alive setting on a wiki's configuration page when the wiki's farm is listed in the autoArchivedFarms system setting. The setting is then locked to \"No\".",
 	"convert_archives": "Setting label enabling conversion of supported archive shorthand/template forms to the configured long-form archive representation. Does not mean converting the original source's content to a different file format.",
 	"convert_archives_encoding": "Setting label for standardizing the percent-encoding of characters within archive URLs. This is URL encoding, not the language or character encoding of the page's prose.",
+	"leave_archive_urls": "Setting label. When enabled, the bot does not change a citation template whose URL parameter already holds an archive snapshot (for example a Wayback Machine link), because the wiki's citation templates handle that themselves. When disabled, the bot moves such archives into the archive parameter and restores the original URL.",
 	"convert_to_cites": "Setting label enabling conversion of plain external links into citation templates where the bot can do so. A cite template is a wiki citation template, not an HTML element.",
 	"tmladdarchivetalkonly": "Title for {{msg-wm|Iabot-tmladdarchivetalkonlyplaceholder}}",
 	"tmladdarchivetalkonlyplaceholder": "Hint describing a configurable item in a talk-only message that suggests adding an archive URL; translate as a proposed action rather than one already completed.",
