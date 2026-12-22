@@ -610,31 +610,85 @@ class API {
 	private static function makeHTTPRequest( $url, $query = [], $usePOST = false, $useOAuth = true, $keys = [],
 		$headers = [], $metricsArray = false, $maxAttempts = 0
 	) {
+		return self::requestWithRetries(
+			static function ( $attemptMetrics, $backoff, &$delay ) use ( $url, $query, $usePOST, $useOAuth, $keys, $headers ) {
+				return self::requestOnce( $url, $query, $usePOST, $useOAuth, $keys, $headers, $attemptMetrics, $backoff,
+					$delay
+				);
+			},
+			$metricsArray, $maxAttempts,
+			static function () { return hrtime( true ) / 1e9; },
+			static function ( $seconds ) { sleep( $seconds ); }
+		);
+	}
+
+	private static function requestWithRetries( $request, $metricsArray, $maxAttempts, $clock, $sleep ) {
 		$metricsArray = $metricsArray ?: [];
-		$limit = $maxAttempts > 0 ? $maxAttempts : 3;
-		for ( $attempt = 1; $attempt <= $limit; $attempt++ ) {
+		// Callers without an explicit attempt limit can wait out temporary outages, but cannot retry forever.
+		// Count transfer time as well as sleeps; an in-flight request keeps its own transfer timeout.
+		$deadline = $maxAttempts > 0 ? null : $clock() + 300;
+		$backoff = 1;
+		for ( $attempt = 1; ; $attempt++ ) {
 			$metricsArray['aggregation_fields']['ra'] = $attempt;
 			$delay = null;
-			$data = self::requestOnce( $url, $query, $usePOST, $useOAuth, $keys, $headers, $metricsArray, $delay );
+			$data = $request( $metricsArray, $backoff, $delay );
 			if ( $delay === null ) return $data;
-			if ( $attempt < $limit ) sleep( $delay );
+			if ( $maxAttempts > 0 && $attempt >= $maxAttempts ) return null;
+
+			$retryAt = $clock() + $delay;
+			// Do not shorten Retry-After (or the backoff) just to squeeze in another attempt.
+			if ( $deadline !== null && $retryAt >= $deadline ) return null;
+			// A sleep interrupted by a signal must not cause an early retry.
+			while ( ( $remaining = $retryAt - $clock() ) > 0 ) {
+				$sleep( (int)ceil( $remaining ) );
+			}
+			if ( $deadline !== null ) {
+				if ( $clock() >= $deadline ) return null;
+				$backoff = min( $backoff * 2, 60 );
+			}
 		}
-		return null;
 	}
 
-	private static function retryDelay( $code, $retryAfter ) {
+	private static function retryDelay( $code, $retryAfter, $backoff = 1, $now = null ) {
 		if ( $code == 429 ) {
-			if ( is_numeric( $retryAfter ) ) $seconds = (int)$retryAfter;
-			elseif ( is_string( $retryAfter ) && ( $time = strtotime( $retryAfter ) ) !== false ) {
-				$seconds = $time - time();
-			} else $seconds = 1;
-			return max( 1, min( $seconds, 600 ) );
+			$seconds = self::retryAfterSeconds( $retryAfter, $now ?? time() );
+			return max( $backoff, $seconds ?? 0 );
 		}
-		if ( $code >= 500 || in_array( $code, [ 408, 409 ] ) ) return 1;
+		if ( $code >= 500 || in_array( $code, [ 408, 409 ] ) ) return $backoff;
 		return null;
 	}
 
-	private static function requestOnce( $url, $query, $usePOST, $useOAuth, $keys, $headers, $metricsArray, &$delay ) {
+	private static function retryAfterSeconds( $retryAfter, $now ) {
+		if ( !is_string( $retryAfter ) ) return null;
+		$retryAfter = trim( $retryAfter, " \t" );
+		if ( $retryAfter === '' ) return null;
+		// HTTP delay-seconds is an unsigned decimal integer. Cap before casting to avoid integer overflow.
+		if ( strspn( $retryAfter, '0123456789' ) === strlen( $retryAfter ) ) {
+			$digits = ltrim( $retryAfter, '0' );
+			return strlen( $digits ) > 3 ? 600 : min( (int)$digits, 600 );
+		}
+
+		// Accept HTTP dates (including the obsolete formats), not arbitrary relative dates accepted by strtotime.
+		// Reject invalid or oversized values before sending them to PHP's date parser.
+		if ( strlen( $retryAfter ) > 40 || preg_match( '/[\x00-\x1f\x7f]/', $retryAfter ) ) return null;
+		$timezone = new DateTimeZone( 'GMT' );
+		foreach ( [ 'D, d M Y H:i:s \G\M\T', 'l, d-M-y H:i:s \G\M\T', 'D M j H:i:s Y' ] as $format ) {
+			$value = $retryAfter;
+			if ( $format === 'D M j H:i:s Y' ) {
+				// asctime pads a single-digit day with a space.
+				$value = preg_replace( '/^([A-Za-z]{3} [A-Za-z]{3})  ([0-9] )/', '$1 $2', $value );
+			}
+			$date = DateTimeImmutable::createFromFormat( '!' . $format, $value, $timezone );
+			if ( $date !== false && $date->format( $format ) === $value ) {
+				return (int)max( 0, min( 600, (float)$date->format( 'U' ) - $now ) );
+			}
+		}
+		return null;
+	}
+
+	private static function requestOnce( $url, $query, $usePOST, $useOAuth, $keys, $headers, $metricsArray, $backoff,
+		&$delay
+	) {
 		global $accessibleWikis;
 		if ( $usePOST ) $metricsArray['group_fields']['rm'] = 'POST';
 		else $metricsArray['group_fields']['rm'] = 'GET';
@@ -692,7 +746,7 @@ class API {
 		$tmpMetrics['group_fields']['wid'] = UNIQUEID;
 		if ( !( self::$metricsHandler instanceof MetricsDriver ) ) self::loadMetricsHandler();
 		self::$metricsHandler->createEntry( microtime( true ), $tmpMetrics );
-		$delay = self::retryDelay( $curlData['http_code'], $curlLastHeaders['retry-after'][0] ?? null );
+		$delay = self::retryDelay( $curlData['http_code'], $curlLastHeaders['retry-after'][0] ?? null, $backoff );
 		if ( $delay !== null ) return null;
 		if ( !empty( $curlData['redirect_url'] ) ) {
 			if ( $url == API ) {
