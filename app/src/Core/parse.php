@@ -2696,9 +2696,6 @@ class Parser {
 			unset( $returnArray['original_url'] );
 		}
 
-		// Keep the source unchanged when a full URL cannot be stored under its own key.
-		if ( !DB::canStoreURL( $returnArray['url'] ) ) return [ 'ignore' => true ];
-
 		if ( empty( strtolower( parse_url( $this->deadCheck->sanitizeURL( $returnArray['url'] ), PHP_URL_SCHEME ) ) ) ) {
 			$returnArray['malformed_url'] = true;
 		}

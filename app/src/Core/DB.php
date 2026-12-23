@@ -1405,6 +1405,7 @@ class DB {
 		$preparedQueries = [];
 		if ( !empty( $this->dbValues ) ) {
 			foreach ( $this->dbValues as $id => $values ) {
+				if ( !self::canStoreURL( $values['url'] ?? null ) ) continue;
 				$url = mysqli_escape_string( self::$db, $values['url'] );
 				$domain = mysqli_escape_string( self::$db, parse_url( $values['url'], PHP_URL_HOST ) );
 				$values = $this->sanitizeValues( $values );
@@ -1748,17 +1749,14 @@ class DB {
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public function setNotified( $tid ) {
-		if ( isset( $this->dbValues[$tid] ) ) {
-			if ( isset( $this->dbValues[$tid]['notified'] ) && $this->dbValues[$tid]['notified'] == 1 ) return false;
-			if ( API::isEnabled() && DISABLEEDITS === false ) $this->dbValues[$tid]['notified'] = 1;
+		if ( !isset( $this->dbValues[$tid] ) ) $tid = explode( ":", $tid )[0];
 
-			return true;
-		} elseif ( isset( $this->dbValues[( $tid = ( explode( ":", $tid )[0] ) )] ) ) {
-			if ( isset( $this->dbValues[$tid]['notified'] ) && $this->dbValues[$tid]['notified'] == 1 ) return false;
-			if ( API::isEnabled() && DISABLEEDITS === false ) $this->dbValues[$tid]['notified'] = 1;
+		// A talk-only notice would repeat if its notification state could not be saved.
+		if ( !self::canStoreURL( $this->dbValues[$tid]['url'] ?? null ) ) return false;
+		if ( isset( $this->dbValues[$tid]['notified'] ) && $this->dbValues[$tid]['notified'] == 1 ) return false;
+		if ( API::isEnabled() && DISABLEEDITS === false ) $this->dbValues[$tid]['notified'] = 1;
 
-			return true;
-		} else return false;
+		return true;
 	}
 
 	/**
