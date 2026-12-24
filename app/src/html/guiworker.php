@@ -24,6 +24,7 @@ if ( isset( $argv[3] ) ) {
 define( 'USEWEBINTERFACE', 0 );
 
 require_once 'loader.php';
+require_once __DIR__ . '/../Core/WorkerFailureTracker.php';
 
 if ( function_exists( 'pcntl_exec' ) ) register_shutdown_function( function () {
 	global $_, $argv; // note we need to reference globals inside a function
@@ -195,13 +196,17 @@ while ( true ) {
 		continue;
 	}
 
-	$pagesSQL = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages WHERE `queue_id` = $jobID AND `status` = 'wait';";
+	$pagesSQL = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages WHERE `queue_id` = $jobID AND `status` = 'wait' ORDER BY `entry_id`;";
 	if ( !$pagesRes = $dbObject->queryDB( $pagesSQL ) ) {
 		echo "Unable to access page list.\n";
 		exit( 100 );
 	}
 
 	$progressCount = $jobData['worker_target'] - $pagesRes->num_rows();
+	$failures = new WorkerFailureTracker();
+	$previousFailures = $runStats['tailFailures'] ?? [];
+	unset( $runStats['tailFailures'] );
+	$tailFailures = [];
 	while ( $page = $pagesRes->fetch_assoc() ) {
 		$runStatus = $jobData['queue_status'];
 		switch ( $runStatus ) {
@@ -244,11 +249,13 @@ while ( true ) {
 					$page['status'] = "skipped";
 					$updateSQL =
 						"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages SET `status` = '{$page['status']}', `status_timestamp` = CURRENT_TIMESTAMP WHERE `entry_id` = {$page['entry_id']}";
-					$dbObject->queryDB( $updateSQL );
+					if ( !$dbObject->queryDB( $updateSQL ) ) {
+						sleep( 60 );
+						exit( 4 );
+					}
 					break;
 				} elseif ( isset( $tpage['pageid'] ) && is_int( $tpage['pageid'] ) && $tpage['pageid'] > 0 ) {
 					$pageID = $tpage['pageid'];
-					$progressCount++;
 					break;
 				} else {
 					echo "API error encountered during page validation.  Waiting 1 minute and restarting.\n\n";
@@ -268,14 +275,20 @@ while ( true ) {
 			$page['status'] = "skipped";
 			$updateSQL =
 				"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages SET `status` = '{$page['status']}', `status_timestamp` = CURRENT_TIMESTAMP WHERE `entry_id` = {$page['entry_id']}";
-			$dbObject->queryDB( $updateSQL );
+			if ( !$dbObject->queryDB( $updateSQL ) ) {
+				sleep( 60 );
+				exit( 4 );
+			}
 			break;
 		} elseif ( isset( $data['query']['normalized'] ) && empty( $data['query']['normalized']['to'] ) ) {
 			$progressCount++;
 			$page['status'] = "skipped";
 			$updateSQL =
 				"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages SET `status` = '{$page['status']}', `status_timestamp` = CURRENT_TIMESTAMP WHERE `entry_id` = {$page['entry_id']}";
-			$dbObject->queryDB( $updateSQL );
+			if ( !$dbObject->queryDB( $updateSQL ) ) {
+				sleep( 60 );
+				exit( 4 );
+			}
 			break;
 		} else {
 			echo "API error encountered during page validation.  Waiting 1 minute and restarting.\n";
@@ -302,49 +315,91 @@ while ( true ) {
 			exit( 4 );
 		}
 
-		API::enableProfiling();
-		$tmp = APIICLASS;
-		$commObject = new $tmp( $tpage['title'], $pageID, $config );
-		$tmp = PARSERCLASS;
-		$parser = new $tmp( $commObject );
-		$stats = $parser->analyzePage();
-		$commObject->closeResources();
-		$parser = $commObject = null;
-		API::disableProfiling( $pageID, $tpage['title'] );
-
-		$page['status'] = "complete";
-
-		if ( $stats['pagemodified'] === true ) $runStats['pagesModified']++;
-		$runStats['pagesanalyzed']++;
-		$runStats['linksanalyzed'] += $stats['linksanalyzed'];
-		$runStats['linksarchived'] += $stats['linksarchived'];
-		$runStats['linksrescued'] += $stats['linksrescued'];
-		$runStats['linkstagged'] += $stats['linkstagged'];
-		$runStats['waybacksadded'] += $stats['waybacksadded'];
-		$runStats['othersadded'] += $stats['othersadded'];
-
-		$updateSQL =
-			"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueue SET `status_timestamp` = CURRENT_TIMESTAMP, `queue_status` = @status := `queue_status`, `assigned_worker` = '" .
-			$dbObject->sanitize( $workerName ) .
-			"', `worker_finished` = $progressCount, `run_stats` = '" . $dbObject->sanitize( serialize( $runStats ) ) .
-			"' WHERE `queue_id` = $jobID;";
-		if ( $dbObject->queryDB( $updateSQL ) ) {
-			$sql = "SELECT @status as queue_status;";
-			if ( $jobRes = $dbObject->queryDB( $sql ) ) {
-				$jobData = $jobRes->fetch_assoc();
-				$jobRes->free();
-				$updateSQL = "UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages SET `status` = '{$page['status']}', `rev_id` = " .
-				             (int)$stats['revid'] .
-				             ", `status_timestamp` = CURRENT_TIMESTAMP WHERE `entry_id` = {$page['entry_id']}";
-				$dbObject->queryDB( $updateSQL );
+		$stats = API::analyzeWorkerPage( $tpage['title'], $pageID, $config, false, $failure );
+		$entryID = (int)$page['entry_id'];
+		if ( $stats === null ) {
+			$retry = $previousFailures[$entryID] ?? null;
+			if ( WorkerFailureTracker::repeatedFailure( $retry, $pageID, $failure ) ) {
+				$stats = false;
+			} elseif ( $retry !== null ) {
+				$tailFailures[$entryID] = $retry;
 			}
 		}
+		if ( $stats === null ) {
+			$stop = $failures->recordFailure( $page );
+			error_log( 'Consecutive GUI page failures: ' . count( $failures->pending() ) );
+			if ( $stop ) {
+				error_log( "Possible shared outage in job $jobID; leaving failed entries waiting" );
+				sleep( 60 );
+				exit( 4 );
+			}
+			continue;
+		}
+
+		// A normal result confirms progress is possible; only now finalize deferred entries.
+		$resolved = $failures->resolve();
+		$tailFailures = [];
+		$progressCount += count( $resolved ) + 1;
+		$page['status'] = $stats === false ? 'skipped' : 'complete';
+		if ( $stats === false ) {
+			$stats = [ 'revid' => 0 ];
+		} else {
+			if ( $stats['pagemodified'] === true ) $runStats['pagesModified']++;
+			$runStats['pagesanalyzed']++;
+			$runStats['linksanalyzed'] += $stats['linksanalyzed'];
+			$runStats['linksarchived'] += $stats['linksarchived'];
+			$runStats['linksrescued'] += $stats['linksrescued'];
+			$runStats['linkstagged'] += $stats['linkstagged'];
+			$runStats['waybacksadded'] += $stats['waybacksadded'];
+			$runStats['othersadded'] += $stats['othersadded'];
+		}
+
+		// Commit page statuses and aggregate job progress together. Separate writes
+		// could leave completed statistics for entries that are still waiting.
+		$resolvedIDs = array_map( function ( $entry ) { return (int)$entry['entry_id']; }, $resolved );
+		$resolvedIDs[] = $entryID;
+		$schema = DB::quoteIdentifier( SECONDARYDB );
+		$updateSQL =
+			"UPDATE $schema.externallinks_botqueue AS q JOIN $schema.externallinks_botqueuepages AS p ON p.queue_id = q.queue_id" .
+			" SET q.status_timestamp = CURRENT_TIMESTAMP, q.assigned_worker = '" . $dbObject->sanitize( $workerName ) .
+			"', q.worker_finished = $progressCount, q.run_stats = '" . $dbObject->sanitize( serialize( $runStats ) ) .
+			"', p.status = CASE WHEN p.entry_id = $entryID THEN '{$page['status']}' ELSE 'skipped' END" .
+			", p.rev_id = CASE WHEN p.entry_id = $entryID THEN " . (int)$stats['revid'] . " ELSE 0 END" .
+			", p.status_timestamp = CURRENT_TIMESTAMP WHERE q.queue_id = $jobID AND p.status = 'wait' AND p.entry_id IN (" .
+			implode( ',', $resolvedIDs ) . ");";
+		if ( !$dbObject->queryDB( $updateSQL ) ) {
+			error_log( "Unable to save page progress for job $jobID; restarting" );
+			sleep( 60 );
+			exit( 4 );
+		}
+		$sql = "SELECT queue_status FROM $schema.externallinks_botqueue WHERE queue_id = $jobID;";
+		if ( !( $jobRes = $dbObject->queryDB( $sql ) ) || !( $jobData = $jobRes->fetch_assoc() ) ) {
+			error_log( "Unable to refresh job $jobID; restarting" );
+			sleep( 60 );
+			exit( 4 );
+		}
+		$jobRes->free();
+		$runStatus = $jobData['queue_status'];
 	}
 
 	switch ( $runStatus ) {
 		case 3:
 		case 4:
 			continue 2;
+	}
+
+	// Do not report completion while the last failures have not been resolved.
+	if ( $failures->pending() ) {
+		if ( $tailFailures || $previousFailures ) {
+			$runStats['tailFailures'] = $tailFailures;
+			$sql = "UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueue SET run_stats = '" .
+				$dbObject->sanitize( serialize( $runStats ) ) . "' WHERE queue_id = $jobID AND queue_status = 1" .
+				" AND assigned_worker = '" . $dbObject->sanitize( $workerName ) . "'";
+			if ( !$dbObject->queryDB( $sql ) ) error_log( "Unable to save retries for job $jobID" );
+		}
+		error_log( "Job $jobID ended with unresolved failures; leaving entries waiting" );
+		sleep( 60 );
+		exit( 4 );
 	}
 
 	if ( $progressCount == $progressFinal ) {

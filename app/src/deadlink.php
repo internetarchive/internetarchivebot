@@ -34,6 +34,7 @@ if ( !empty( $argv[2] ) ) {
 echo "----------STARTING UP SCRIPT----------\nStart Timestamp: " . date( 'r' ) . "\n\n";
 echo "Initializing...\n";
 require_once 'Core/init.php';
+require_once __DIR__ . '/Core/WorkerFailureTracker.php';
 
 echo "Cleaning up temporary files...\n";
 Memory::clean();
@@ -76,7 +77,7 @@ if ( !empty( DB::getCheckpoint()['checkpoint'] ) ) {
 }
 if ( !empty( DB::getCheckpoint()['c'] ) ) {
 	$tmp = unserialize( DB::getCheckpoint()['c'] );
-	if ( empty( $tmp ) || ( empty( $tmp['return'] ) && empty( $tmp['pages'] ) ) ) {
+	if ( !is_array( $tmp ) || !isset( $tmp['return'], $tmp['pages'] ) ) {
 		$return = [];
 		$pages = false;
 	} else {
@@ -124,6 +125,8 @@ while ( true ) {
 		unset( $tmp );
 	}
 	$iteration = 0;
+	$failures = new WorkerFailureTracker();
+	$persistProgress = DEBUG === false || LIMITEDRUN === true;
 	// Get started with the run
 	do {
 		echo "Loading updated configuration...\n";
@@ -172,12 +175,8 @@ while ( true ) {
 				$pages = API::getAllArticles( 5000, $return, $namespace );
 				$return = $pages[1];
 				$pages = $pages[0];
-				DB::setCheckpoint( [ 'c' => serialize( [ 'pages' => $pages, 'return' => $return ] ) ] );
 			} else {
-				if ( $lastpage !== false ) {
-					foreach ( $pages as $tcount => $tpage ) if ( $lastpage['title'] == $tpage['title'] ) break;
-					$pages = array_slice( $pages, $tcount );
-				}
+				$pages = WorkerFailureTracker::resumePages( $pages, $lastpage );
 			}
 			echo "Round $iteration: Fetched " . count( $pages ) . " articles!!\n\n";
 		} elseif ( $config['page_scan'] ==
@@ -196,14 +195,17 @@ while ( true ) {
 				);
 				$return = $pages[1];
 				$pages = $pages[0];
-				DB::setCheckpoint( [ 'c' => serialize( [ 'pages' => $pages, 'return' => $return ] ) ] );
 			} else {
-				if ( $lastpage !== false ) {
-					foreach ( $pages as $tcount => $tpage ) if ( $lastpage['title'] == $tpage['title'] ) break;
-					$pages = array_slice( $pages, $tcount );
-				}
+				$pages = WorkerFailureTracker::resumePages( $pages, $lastpage );
 			}
 			echo "Round $iteration: Fetched " . count( $pages ) . " articles!!\n\n";
+		}
+
+		$pages = array_values( $pages );
+		// Save the page list and first unresolved cursor together, before any analysis.
+		if ( $persistProgress && !DB::setCheckpoint( $failures->checkpointBatch( $pages, $return ) ) ) {
+			error_log( 'Unable to save worker batch checkpoint; restarting' );
+			exit( 1 );
 		}
 
 		// Create page retrieval batches
@@ -219,57 +221,79 @@ while ( true ) {
 
 		// Begin page analysis
 		foreach ( $pages as $tid => $tpage ) {
-			if ( empty( $contentBatch ) ) {
+			if ( empty( $contentBatch ) && isset( $batches[$nextIndex] ) ) {
 				$fetchTime = time();
 				$unhandledObjects = [];
 				$contentBatch = API::getBatchText( $batches[$nextIndex], 'pageid', $unhandledObjects, true,
 					$contentRevisionIDs );
 				$nextIndex++;
 			}
-			$pagesAnalyzed++;
 			$runpagecount++;
-			API::enableProfiling();
-			$tmp = APIICLASS;
-			$commObject =
-				new $tmp( $tpage['title'], $tpage['pageid'], $config,
-				          [ 'wikitext' => $contentBatch[$tpage['pageid']], 'time' => $fetchTime,
-				            'revid' => $contentRevisionIDs[$tpage['pageid']] ?? false ]
-				);
-			$tmp = PARSERCLASS;
-			$parser = new $tmp( $commObject );
-			unset( $contentBatch[$tpage['pageid']] );
-			$stats = $parser->analyzePage();
-			$commObject->closeResources();
-			$parser = $commObject = null;
-			API::disableProfiling( $tpage['pageid'], $tpage['title'] );
-			if ( $stats['pagemodified'] === true ) $pagesModified++;
-			$linksAnalyzed += $stats['linksanalyzed'];
-			$linksArchived += $stats['linksarchived'];
-			$linksFixed += $stats['linksrescued'];
-			$linksTagged += $stats['linkstagged'];
-			$waybackadded += $stats['waybacksadded'];
-			$otheradded += $stats['othersadded'];
+			$pageID = $tpage['pageid'];
+			$cached = isset( $contentBatch[$pageID] ) && is_string( $contentBatch[$pageID] ) ? [
+				'wikitext' => $contentBatch[$pageID], 'time' => $fetchTime,
+				'revid' => $contentRevisionIDs[$pageID] ?? false
+			] : false;
+			unset( $contentBatch[$pageID] );
+			$stats = API::analyzeWorkerPage( $tpage['title'], $pageID, $config, $cached, $failure );
+			if ( $stats === null && WorkerFailureTracker::repeatedFailure( $tpage['tailFailure'], $pageID, $failure ) ) {
+				$stats = false;
+			}
+			if ( $stats === null ) {
+				$stop = $failures->recordFailure( $tpage );
+				error_log( 'Consecutive page failures: ' . count( $failures->pending() ) );
+				if ( $stop ) {
+					error_log( 'Possible shared outage; restarting at first unresolved page' );
+					exit( 1 );
+				}
+				if ( LIMITEDRUN === true && is_int( $debugStyle ) && $debugStyle === $runpagecount ) break;
+				continue;
+			}
+			$failures->resolve();
+			// Failed attempts still count toward the run limit, but not the analysis totals.
+			if ( $stats !== false ) {
+				$pagesAnalyzed++;
+				if ( $stats['pagemodified'] === true ) $pagesModified++;
+				$linksAnalyzed += $stats['linksanalyzed'];
+				$linksArchived += $stats['linksarchived'];
+				$linksFixed += $stats['linksrescued'];
+				$linksTagged += $stats['linkstagged'];
+				$waybackadded += $stats['waybacksadded'];
+				$otheradded += $stats['othersadded'];
+			}
 
-			if ( DEBUG === false || LIMITEDRUN === true ) DB::setCheckpoint( [
-				                                                                'stats' => serialize( [
-					                                                                                      'linksAnalyzed' => $linksAnalyzed,
-					                                                                                      'linksArchived' => $linksArchived,
-					                                                                                      'linksFixed'    => $linksFixed,
-					                                                                                      'linksTagged'   => $linksTagged,
-					                                                                                      'pagesModified' => $pagesModified,
-					                                                                                      'pagesAnalyzed' => $pagesAnalyzed,
-					                                                                                      'runstart'      => $runstart,
-					                                                                                      'waybacksAdded' => $waybackadded,
-					                                                                                      'othersAdded'   => $otheradded
-				                                                                                      ]
-				                                                                )
-			                                                                ] );
+			if ( $persistProgress && !DB::setCheckpoint( WorkerFailureTracker::checkpointAfter(
+				$pages, $tid, $return, [
+					'linksAnalyzed' => $linksAnalyzed,
+					'linksArchived' => $linksArchived,
+					'linksFixed' => $linksFixed,
+					'linksTagged' => $linksTagged,
+					'pagesModified' => $pagesModified,
+					'pagesAnalyzed' => $pagesAnalyzed,
+					'runstart' => $runstart,
+					'waybacksAdded' => $waybackadded,
+					'othersAdded' => $otheradded
+				]
+			) ) ) {
+				error_log( 'Unable to save worker progress; restarting' );
+				exit( 1 );
+			}
 			if ( LIMITEDRUN === true && is_int( $debugStyle ) && $debugStyle === $runpagecount ) break;
 		}
 
 		unset( $pages );
 
 	} while ( !empty( $return ) && DEBUG === false && LIMITEDRUN === false );
+	// A trailing failure has no later successful page to establish isolation.
+	if ( $failures->pending() ) {
+		// Preserve only the unresolved tail. A limited run may still have unattempted pages.
+		if ( $persistProgress && !LIMITEDRUN && !DEBUG &&
+		     !DB::setCheckpoint( $failures->checkpointBatch( [], $return ) ) ) {
+			error_log( 'Unable to persist trailing failure counts' );
+		}
+		error_log( 'Run ended with unresolved page failures; restarting from first failure' );
+		exit( 1 );
+	}
 	$pages = false;
 	$runend = time();
 	echo "Printing log report, and starting new run...\n\n";
