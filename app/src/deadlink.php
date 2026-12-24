@@ -166,10 +166,18 @@ while ( true ) {
 
 			if ( DEBUG === true && is_int( $debugStyle ) && LIMITEDRUN === false ) {
 				$pages = API::getAllArticles( $debugStyle, $return, $namespace );
+				if ( $pages === false ) {
+					error_log( 'Page listing failed or stopped advancing. Preserving the last checkpoint.' );
+					return;
+				}
 				$return = $pages[1];
 				$pages = $pages[0];
 			} elseif ( $iteration !== 1 || $pages === false ) {
 				$pages = API::getAllArticles( 5000, $return, $namespace );
+				if ( $pages === false ) {
+					error_log( 'Page listing failed or stopped advancing. Preserving the last checkpoint.' );
+					return;
+				}
 				$return = $pages[1];
 				$pages = $pages[0];
 				DB::setCheckpoint( [ 'c' => serialize( [ 'pages' => $pages, 'return' => $return ] ) ] );
@@ -189,11 +197,19 @@ while ( true ) {
 			if ( DEBUG === true && is_int( $debugStyle ) && LIMITEDRUN === false ) {
 				$pages = API::getTaggedArticles( $titles, $debugStyle, $return
 				);
+				if ( $pages === false ) {
+					error_log( 'Page listing failed or stopped advancing. Preserving the last checkpoint.' );
+					return;
+				}
 				$return = $pages[1];
 				$pages = $pages[0];
 			} elseif ( $iteration !== 1 || $pages === false ) {
 				$pages = API::getTaggedArticles( $titles, 5000, $return
 				);
+				if ( $pages === false ) {
+					error_log( 'Page listing failed or stopped advancing. Preserving the last checkpoint.' );
+					return;
+				}
 				$return = $pages[1];
 				$pages = $pages[0];
 				DB::setCheckpoint( [ 'c' => serialize( [ 'pages' => $pages, 'return' => $return ] ) ] );
