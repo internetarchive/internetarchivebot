@@ -6164,6 +6164,21 @@ class API {
 		return $returnArray;
 	}
 
+	/** Match a complete URL in a citation, bracketed link or plain text. */
+	protected static function historyURLPattern( $url ) {
+		$pattern = preg_quote( $url, '~' );
+		if ( preg_match( '~^https?://~i', $url, $scheme ) ) {
+			$pattern = '(?i:https?)://' . preg_quote( substr( $url, strlen( $scheme[0] ) ), '~' );
+		}
+		// A URL may be embedded in an archive URL, so only check its end.
+		// Recognize both the HTML entity and UTF-8 bytes for a non-breaking space.
+		$space = '(?:\s|&nbsp;|\xC2\xA0)';
+		$delimiter = $space . '|[\[\]{}|<>"]';
+		// Allow fragments and trailing prose punctuation, but exclude longer paths and queries.
+		return '~' . $pattern . '(?=#|' . $delimiter . '|\x27\x27|\x27(?=' . $delimiter .
+			   '|$)|[.,;:!?)]*(?:' . $space . '|$))~';
+	}
+
 	/**
 	 * Retrieves the times specific URLs were added to a wiki page
 	 *
@@ -6186,12 +6201,7 @@ class API {
 				unset( $urls[$tid] );
 				continue;
 			}
-			$urlPatterns[$tid] = preg_quote( $url, '~' );
-			// Ignore HTTP scheme changes while keeping the rest of the URL exact.
-			if ( preg_match( '~^https?://~i', $url, $scheme ) ) {
-				$urlPatterns[$tid] = '(?i:https?)://' . preg_quote( substr( $url, strlen( $scheme[0] ) ), '~' );
-			}
-			$urlPatterns[$tid] = '~' . $urlPatterns[$tid] . '~';
+			$urlPatterns[$tid] = self::historyURLPattern( $url );
 		}
 		if ( empty( $urls ) ) return $returnArray;
 		// Use the database to execute the search if available
