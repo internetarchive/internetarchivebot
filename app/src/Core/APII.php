@@ -1,6 +1,6 @@
 <?php
 /*
-	Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 
 	This file is part of IABot's Framework.
 
@@ -23,7 +23,7 @@
  * API object
  * @author    Maximilian Doerr (Cyberpower678)
  * @license   https://www.gnu.org/licenses/agpl-3.0.txt
- * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+ * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
  */
 
 use Wikimedia\DeadlinkChecker\CheckIfDead;
@@ -37,7 +37,7 @@ use function Sentry\captureException;
  *
  * @author    Maximilian Doerr (Cyberpower678)
  * @license   https://www.gnu.org/licenses/agpl-3.0.txt
- * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+ * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
  */
 class API {
 
@@ -266,7 +266,7 @@ class API {
 	 * @access    public
 	 * @throws Exception
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public function __construct( $page, $pageid, $config, $cachedContent = false ) {
@@ -310,7 +310,7 @@ class API {
 	 * @param array $revisionIDs Revision IDs keyed like the returned page content
 	 * @return array Page content
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getBatchText( $objects, $objectType = 'pagetitle', &$unhandledObjects = [],
@@ -427,7 +427,7 @@ class API {
 	 * @static
 	 * @return string Page content
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getPageText( $object, $objectType = 'pagetitle', &$sectionID = false, $returnHTML = false,
@@ -595,7 +595,7 @@ class API {
 	 * @access    private
 	 * @static
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 *
 	 * @param       $url      Endpoint to query
@@ -725,7 +725,7 @@ class API {
 	 * @static
 	 * @return void
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	protected static function initGlobalCurlHandle() {
@@ -778,7 +778,7 @@ class API {
 	 * @static
 	 * @return string Header field
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function generateOAuthHeader( $method, $url, $keys = [] ) {
@@ -831,7 +831,7 @@ class API {
 	 * @static
 	 * @return base64 encoded signature
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	protected static function generateSignature( $method, $url, $params = [], $consumerSecret = false,
@@ -885,7 +885,7 @@ class API {
 	 *
 	 * @return array Whether or not each page exists
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function pagesExist( $pageList ) {
@@ -966,7 +966,7 @@ class API {
 	 * @static
 	 * @return int The number of titles that can be passed without errors
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getTitlesLimit() {
@@ -1019,7 +1019,7 @@ class API {
 	 * @static
 	 * @return array User information
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getUser( $userID ) {
@@ -1107,7 +1107,7 @@ class API {
 	 * @return bool Successful login
 	 *
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function botLogon() {
@@ -1190,7 +1190,7 @@ class API {
 	 * @static
 	 * @return array Loaded configuration from on wiki.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function fetchConfiguration( &$isDefined = false, $getCiteDefinitions = true, $force = false ) {
@@ -1402,7 +1402,7 @@ class API {
 	 * @static
 	 * @return string Final page destination or false on failure
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getRedirectRoot( $pageTitle ) {
@@ -1461,7 +1461,7 @@ class API {
 	 * @static
 	 * @return array Fetched citoid and respective template data from the wiki.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function retrieveCitoidDefinitions() {
@@ -1487,7 +1487,7 @@ class API {
 	 * @static
 	 * @return array Fetched template data from the wiki.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getTemplateData( $templates, $force = false ) {
@@ -1584,7 +1584,7 @@ class API {
 	 * @static
 	 * @return string The name of the Template namespace
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getTemplateNamespaceName() {
@@ -1598,7 +1598,7 @@ class API {
 	 * @static
 	 * @return string The name of the Template namespace
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getNamespaceName( $namespace ) {
@@ -1677,7 +1677,7 @@ class API {
 	 * @static
 	 * @return string The name of the Module namespace
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getModuleNamespaceName() {
@@ -1695,7 +1695,7 @@ class API {
 	 * @static
 	 * @return array A list of pages with respective page IDs.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getAllArticles( $limit, array $resume, $namespace = 0 ) {
@@ -1760,7 +1760,7 @@ class API {
 	 * @return mixed Revid if successful, else false
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 */
 	public static function edit( $page, $text, $summary, $minor = false, $timestamp = false, $bot = true,
 		$section = false, $title = "", &$error = null, $keys = [], $pageid = false, $baserevid = false
@@ -2037,7 +2037,7 @@ class API {
 	 * @static
 	 * @return bool Whether bot is enabled on the runpage.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function isEnabled() {
@@ -2059,7 +2059,7 @@ class API {
 	 * @static
 	 * @return bool Whether it should follow nobots exception.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	protected static function nobots( $text ) {
@@ -2102,7 +2102,7 @@ class API {
 	 * @static
 	 * @return array A list of pages with respective page IDs.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getTaggedArticles( &$titles, $limit, array $resume ) {
@@ -2168,7 +2168,7 @@ class API {
 	 * @return array A list of pages with respective page IDs. False if a category lookup fails.
 	 *     When $limit is exceeded, the list is cut short and has more than $limit entries.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getArticlesFromCategory( array $titles, array $resume = [], $recurse = false, $limit = false ) {
@@ -2262,7 +2262,7 @@ class API {
 	 * @static
 	 * @return bool Also returns false on failure
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function isLoggedOn() {
@@ -2301,7 +2301,7 @@ class API {
 	 * @static
 	 * @return mixed URL if successful, false on failure.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveExternalLink( $template, $title = "" ) {
@@ -2361,7 +2361,7 @@ class API {
 	 * @static
 	 * @return mixed Parser output
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function wikitextToHTML( $wikitext ) {
@@ -2406,7 +2406,7 @@ class API {
 	 * @static
 	 * @return mixed URL if successful, false on failure.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveWikitext( $text ) {
@@ -2457,7 +2457,7 @@ class API {
 	 * @static
 	 * @return void
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function escapeTags( &$config ) {
@@ -2559,7 +2559,7 @@ class API {
 	 * @access    public
 	 * @return array A list of templates that redirect to the given titles
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getRedirects( &$titles ) {
@@ -2625,7 +2625,7 @@ class API {
 	 *
 	 * @return bool Whether it exists or no
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function WikiwixExists( $url ) {
@@ -2662,7 +2662,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveCatalonianArchiveURL( $url ) {
@@ -2692,7 +2692,7 @@ class API {
 	 * @static
 	 * @return array Server results.  False on failure.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function runCIDServer( $server, $toValidate = [] ) {
@@ -2727,7 +2727,7 @@ class API {
 	 * @static
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 */
 	public static function enableProfiling() {
 		if ( PROFILINGENABLED === true && self::$profiling_enabled === false ) {
@@ -2757,7 +2757,7 @@ class API {
 	 * @static
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 */
 	public static function disableProfiling( $pageid, $title ) {
 		if ( self::$profiling_enabled === true ) {
@@ -2811,7 +2811,7 @@ class API {
 	 * @access    public
 	 * @return array API response
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public function getBotRevisions() {
@@ -2841,7 +2841,7 @@ class API {
 	 * @static
 	 * @return array Revision history
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getPageHistory( $page ) {
@@ -2902,7 +2902,7 @@ class API {
 	 * @access    public
 	 * @return array User information or false if the reversion wasn't actually a revert
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public function getRevTextHistory( $lastID ) {
@@ -2945,7 +2945,7 @@ class API {
 	 * @static
 	 * @return array API response
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function getRevisionText( $revisions ) {
@@ -2986,7 +2986,7 @@ class API {
 	 * @access    public
 	 * @return array User information or false if the reversion wasn't actually a revert or the reverter is an IP
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public function getRevertingUser( $newlink, $oldLinks, $lastID ) {
@@ -3056,7 +3056,7 @@ class API {
 	 * @static
 	 * @return bool Whether the change was reversed
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function isReverted( $oldLink, $link, $intermediateRevisionLink = false ) {
@@ -3100,7 +3100,7 @@ class API {
 	 *
 	 * @return array results of the archive process including errors
 	 *
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
 	 */
@@ -3184,7 +3184,7 @@ class API {
 	 *
 	 * @return array Result data and errors encountered during the process.  Index keys are preserved.
 	 *
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
 	 */
@@ -3366,7 +3366,7 @@ class API {
 	 * @static
 	 * @return bool True on successful
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function sendMail( $to, $from, $subject, $email ) {
@@ -3422,7 +3422,7 @@ class API {
 	 *
 	 * @return array containing result data and errors.  Index keys are preserved.
 	 *
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
 	 */
@@ -3509,7 +3509,7 @@ class API {
 	 * @static
 	 * @return string The error code, followed by the message when there is one.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	private static function describeAvailabilityError( $error ) {
@@ -3528,7 +3528,7 @@ class API {
 	 * @static
 	 * @return array Result data and errors encountered during the process.  Index keys are preserved.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function CDXQuery( $post = [], $isMaster = true, $centralized = false ) {
@@ -3694,7 +3694,7 @@ class API {
 	 * @access    protected
 	 * @return array Associative array of the header
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	protected static function http_parse_headers( $header ) {
@@ -3716,7 +3716,7 @@ class API {
 	 *
 	 * @return array Result data and errors encountered during the process. Index keys are preserved.
 	 *
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
 	 */
@@ -3964,7 +3964,7 @@ class API {
 	 * @static
 	 * @return bool True if it is an archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function isArchive( $url, &$data, $force = false ) {
@@ -4170,7 +4170,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveEuropaURL( $url ) {
@@ -4202,7 +4202,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveUKWebArchiveURL( $url ) {
@@ -4253,7 +4253,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveArchiveIsURL( $url, $force ) {
@@ -4338,7 +4338,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveMementoURL( $url ) {
@@ -4367,7 +4367,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveMegalodonURL( $url ) {
@@ -4407,7 +4407,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveWebCiteURL( $url, $force ) {
@@ -4594,7 +4594,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveYorkUURL( $url ) {
@@ -4620,7 +4620,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveArchiveItURL( $url ) {
@@ -4647,7 +4647,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveArquivoURL( $url ) {
@@ -4675,7 +4675,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveLocURL( $url ) {
@@ -4702,7 +4702,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveWebharvestURL( $url ) {
@@ -4728,7 +4728,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveBibalexURL( $url ) {
@@ -4756,7 +4756,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveCollectionsCanadaURL( $url ) {
@@ -4790,7 +4790,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveVeebiarhiivURL( $url ) {
@@ -4816,7 +4816,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveVefsafnURL( $url ) {
@@ -4867,7 +4867,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveProniURL( $url ) {
@@ -4897,7 +4897,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveSpletniURL( $url ) {
@@ -4923,7 +4923,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveStanfordURL( $url ) {
@@ -4949,7 +4949,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveNationalArchivesURL( $url ) {
@@ -4980,7 +4980,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveParliamentUKURL( $url ) {
@@ -5006,7 +5006,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveWASURL( $url ) {
@@ -5034,7 +5034,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolvePermaCCURL( $url, $force ) {
@@ -5740,7 +5740,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveLACURL( $url ) {
@@ -5766,7 +5766,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveGoogleURL( $url ) {
@@ -5807,7 +5807,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveNLAURL( $url ) {
@@ -5852,7 +5852,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveWikiwixURL( $url, $force ) {
@@ -5924,7 +5924,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveFreezepageURL( $url, $force = false ) {
@@ -5975,7 +5975,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveWebRecorderURL( $url ) {
@@ -6003,7 +6003,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveWebarchiveUKURL( $url ) {
@@ -6031,7 +6031,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveGhostArchive( $url, $force = false ) {
@@ -6116,7 +6116,7 @@ class API {
 	 *
 	 * @return array Details about the archive.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function resolveWaybackURL( $url ) {
@@ -6172,7 +6172,7 @@ class API {
 	 * @access    public
 	 * @return array Addition timestamps, or null when unknown.  Array keys are preserved.
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public function getTimesAdded( $urls ) {
@@ -6490,7 +6490,7 @@ class API {
 	 * @access    public
 	 * @return bool True on success, false on failure, null if disabled
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public function logCentralAPI( $magicwords ) {
@@ -6538,7 +6538,7 @@ class API {
 	 * @access    public
 	 * @return string Completed string
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public function getConfigText( $value, $magicwords = [] ) {
@@ -6645,7 +6645,7 @@ class API {
 	 * @access    public
 	 * @return void
 	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 * @copyright Copyright (c) 2015-2027, Maximilian Doerr, Internet Archive
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public function closeResources() {
