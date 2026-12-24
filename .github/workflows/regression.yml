@@ -1,0 +1,33 @@
+name: PHP regression tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: Standalone PHP regression tests (PHP ${{ matrix.php }})
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.2']
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, intl, mbstring, mysqli, pcntl
+          coverage: none
+
+      - name: Test the regression runner
+        run: python3 tools/lint/test-run-php-tests.py
+
+      - name: Execute PHP regression tests
+        run: python3 tools/lint/run-php-tests.py
