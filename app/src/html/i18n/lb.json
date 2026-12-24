@@ -145,6 +145,8 @@
 	"dberror": "Datebank-Feelere",
 	"domaindatadeleteall": "geläscht Archive fir {{htmllogobjecttext}}",
 	"howtouse": "Wéi benotzen",
+	"domaininterfaceinstructions1f": "Dir kënnt d'Sich agrenze mat ^ fir den Ufank vun der Domain, $ fir de Schluss an * fir ganz Deeler vun der Domain. Mat *.example.com$ zum Beispill fënnt een example.com an all d'Ënnerdomains wéi www.example.com, awer net myexample.com oder example.com.au. En * kann nëmme fir ganz Deeler stoen, d. h. ex*ample funktionéiert net.",
+	"domainsearchpatterninvalid": "D'Sichmuster kann net benotzt ginn. Setzt ^ just un den Ufank an $ just un de Schluss a benotzt * just fir ganz Deeler vun der Domain, wéi z. B. *.example.com.",
 	"mixed": "Gemëscht",
 	"pageanalysis": "Eng Säit ënnersichen",
 	"analyze": "Ënnersichen",
@@ -223,5 +225,7 @@
 	"timestamp": "Zäitstempel",
 	"apiinfoheader": "API-Informatiounen",
 	"documentation": "Dokumentatioun",
-	"dbqueryerror": "Feeler beim Ausféiere vun der Ufro: {{sqlquery}}<br>Feeler {{errno}}: {{errormessage}}"
+	"dbqueryerror": "Feeler beim Ausféiere vun der Ufro: {{sqlquery}}<br>Feeler {{errno}}: {{errormessage}}",
+	"captcharequiredheader": "CAPTCHA néideg",
+	"captchaimagealt": "CAPTCHA-Bild vun der Wiki"
 }

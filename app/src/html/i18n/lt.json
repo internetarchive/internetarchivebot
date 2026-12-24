@@ -2,6 +2,7 @@
 	"@metadata": {
 		"authors": [
 			"Eitvys200",
+			"Hugo.arg",
 			"Nokeoo",
 			"Pavel1513",
 			"Tas",
@@ -28,6 +29,7 @@
 	"metamenutitlelogs": "Sąsajos žurnalai",
 	"metamenutitleusers": "Sąsajos naudotojai",
 	"metamenutitleinfo": "Sąsajos informacija",
+	"metamenutitlerootheader": "Pasiekiama tik supernaudotojams",
 	"metamenutitlefalsepositivereview": "Eiti prie klaidingai teigiamų pranešimų",
 	"metamenutitlebotqueue": "Eiti prie roboto eilės",
 	"metamenutitleperformancemetrics": "Eiti našumo metrikos",
@@ -85,6 +87,7 @@
 	"userflags": "Vartotojų žymės",
 	"usersummaryheader": "Vartotojo veiklos santrauka",
 	"pagesrescued": "Išgelbėti puslapiai",
+	"botsstarted": "Vykdomi robotų darbai",
 	"urlschanged": "URL duomenys pakeisti",
 	"domainschanged": "Domeno duomenys pakeisti",
 	"fpreported": "Pranešta apie klaidingus teigiamus rezultatus",
@@ -346,6 +349,8 @@
 	"domainsearchruleviolation": "Paieškos terminas turi būti bent 5 simbolių ilgio arba turi būti įjungta tikslios atitikties paieška.",
 	"domainchangesuccess": "Nustatymai sėkmingai pritaikyti pasirinktiems domenams.",
 	"howtouse": "Kaip naudoti",
+	"domaininterfaceinstructions1f": "Paiešką galite susiaurinti naudodami ^ domeno pradžiai, $ – pabaigai ir * – visoms domeno dalims. Pavyzdžiui, *.example.com$ randa example.com ir visus jo subdomenus, pvz., www.example.com, bet ne myexample.com arba example.com.au. * gali reikšti tik visas dalis, todėl ex*ample neveikia.",
+	"domainsearchpatterninvalid": "Paieškos modelio naudoti negalima. ^ rašykite tik pradžioje, $ – tik pabaigoje, o * naudokite tik visoms domeno dalims, pvz., *.example.com.",
 	"mixed": "Mišrus",
 	"pageanalysisinstructions1b": "Puslapio analizė gali užtrukti, tad prašome būti kantriems.",
 	"pageanalysis": "Puslapio analizė",
@@ -523,6 +528,7 @@
 	"page_scan": "Puslapiai skanavimui",
 	"verify_dead": "Ieškoti neveikiančių nuorodų",
 	"archive_alive": "Veikiančias nuorodas pateikti į „Wayback Machine“",
+	"leave_archive_urls": "Palikite citatas kaip yra, jei jų URL jau yra archyve",
 	"disabled": "Išjungtas",
 	"runpageenable": "Įjungti robotą",
 	"runpagedisable": "Išjungė robotą",
@@ -533,5 +539,9 @@
 	"apiinfoheader": "API informacija",
 	"documentation": "Dokumentacija",
 	"auditentryshort": "Apie URL pranešta: <b>{{status}}</b> (HTTP koas:{{httpcode}} - Klaidą pranešė:{{reportederror}}",
-	"runpagedisableemail": "A user just disabled the bot on the following wiki"
+	"runpagedisableemail": "A user just disabled the bot on the following wiki",
+	"captcharequiredheader": "Reikia CAPTCHA",
+	"captcharequiredmessage": "Prieš priimant šį redagavimą, viki nori atsakymo į CAPTCHA. Atsakykite į jį žemiau ir dar kartą išanalizuokite puslapį.",
+	"captchaprompt": "Atsakyti į CAPTCHA",
+	"captchaimagealt": "CAPTCHA paveikslėlis iš viki"
 }

@@ -562,6 +562,7 @@
 	"viewbotqueue": "此权限授权用户查看所有机器人作业的队列内容。",
 	"viewfpreviewpage": "此权限授权用户访问所有已报告的误报。",
 	"viewmetricspage": "该权限授予用户访问机器人性能指标的能力。",
+	"viewwikiconfig": "此权限允许用户通过API读取wiki的机器人配置和引用规则。",
 	"whitelistdomains": "此权限授权用户将机器人遇到的某整个域加入永久有效。",
 	"whitelisturls": "此权限授权用户将机器人遇到的某个网址加入永久有效。",
 	"selectall": "全选",
