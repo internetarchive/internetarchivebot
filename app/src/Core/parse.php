@@ -609,7 +609,7 @@ class Parser {
 			if ( USEADDITIONALSERVERS === true ) {
 				$toValidate = [];
 				foreach ( $toCheck as $tid => $url ) {
-					if ( $results[$url] === true ) {
+					if ( ( $results[$url] ?? null ) === true ) {
 						$toValidate[] = $url;
 					}
 				}
@@ -4000,7 +4000,9 @@ class Parser {
 			if ( empty( $batch ) ) break;
 			if ( $round++ > 0 ) $this->pauseBetweenCheckRounds();
 
-			foreach ( $this->deadCheck->areLinksDead( $batch ) as $url => $result ) $results[$url] = $result;
+			$batchResults = $this->deadCheck->areLinksDead( $batch );
+			if ( !is_array( $batchResults ) ) $batchResults = [];
+			foreach ( $batchResults as $url => $result ) $results[$url] = $result;
 			foreach ( $this->deadCheck->getErrors() as $url => $error ) $errors[$url] = $error;
 			foreach ( $this->deadCheck->getRequestDetails() as $url => $detail ) $details[$url] = $detail;
 			foreach ( $batch as $tid => $url ) {
@@ -4052,14 +4054,14 @@ class Parser {
 			}
 		}
 		[ $results, $errors, $details ] = $this->checkLinksWithinHostBudget( $toCheck );
-		$externalIP = file_get_contents( "http://ipecho.net/plain" );
+		$externalIP = $results ? file_get_contents( "http://ipecho.net/plain" ) : null;
 		$hostName = gethostname();
 
 		$whitelisted = [];
 		if ( USEADDITIONALSERVERS === true ) {
 			$toValidate = [];
 			foreach ( $toCheck as $tid => $url ) {
-				if ( $results[$url] === true && $this->commObject->db->dbValues[$tid]['live_state'] == 1 ) {
+				if ( ( $results[$url] ?? null ) === true && $this->commObject->db->dbValues[$tid]['live_state'] == 1 ) {
 					$toValidate[] = $url;
 				}
 			}
@@ -4099,7 +4101,7 @@ class Parser {
 					$this->commObject->db->logScanResults( $dbValue['url_id'],
 					                                       $results[$dbValue['url']], $externalIP, $hostName,
 					                                       $details[$dbValue['url']]['http_code'] ?? null,
-					                                       $details[$dbValue['url']], $error
+					                                       $details[$dbValue['url']] ?? null, $error
 					);
 				}
 			}
