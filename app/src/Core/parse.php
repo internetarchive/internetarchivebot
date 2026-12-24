@@ -2786,9 +2786,6 @@ class Parser {
 	 */
 	protected function analyzeBareURL( &$returnArray, &$params ) {
 		if ( strpos( $params[0], "''" ) !== false ) $params[0] = substr( $params[0], 0, strpos( $params[0], "''" ) );
-		if ( stripos( $params[0], "%e3" ) === false && stripos( urlencode( $params[0] ), "%e3" ) !== false ) {
-			$params[0] = urldecode( substr( urlencode( $params[0] ), 0, stripos( urlencode( $params[0] ), "%e3" ) ) );
-		}
 		if ( strpos( $params[0], "\"" ) !== false ) $params[0] = substr( $params[0], 0, strpos( $params[0], "\"" ) );
 
 		// Let's make sure we are not already inside a template
