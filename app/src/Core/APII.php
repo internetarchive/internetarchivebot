@@ -81,6 +81,9 @@ class API {
 	 */
 	protected static $lastCurlStats = [];
 
+	private const MAX_READ_BYTES = 33554432; // 32 MiB
+	private static $lastResponseError = '';
+
 	/**
 	 * A CAPTCHA answer to send with the next edit, as [ 'id' => …, 'word' => … ].  It's used for one edit only.
 	 *
@@ -659,7 +662,7 @@ class API {
 		global $curlLastHeaders;
 		$curlLastHeaders = [];
 		$startTime = microtime( true );
-		$data = curl_exec( self::$globalCurl_handle );
+		$data = self::readResponse( self::$globalCurl_handle, self::MAX_READ_BYTES, $limitExceeded );
 		$curlData = curl_getinfo( self::$globalCurl_handle );
 		$tmpMetrics['aggregation_fields']['rt'] = microtime( true ) - $startTime;
 		$tmpMetrics['group_fields']['rc'] = $curlData['http_code'];
@@ -670,6 +673,7 @@ class API {
 		$tmpMetrics['group_fields']['wid'] = UNIQUEID;
 		if ( !( self::$metricsHandler instanceof MetricsDriver ) ) self::loadMetricsHandler();
 		self::$metricsHandler->createEntry( microtime( true ), $tmpMetrics );
+		if ( $limitExceeded ) return false;
 		if ( $curlData['http_code'] == 429 ) {
 			if ( $maxAttempts > 0 && (int)$metricsArray['aggregation_fields']['ra'] >= $maxAttempts ) return null;
 			if ( !empty( $curlLastHeaders['retry-after'] ) ) {
@@ -716,6 +720,31 @@ class API {
 		}
 
 		return $data;
+	}
+
+	/** Read up to the byte limit from cURL's decoded output. */
+	private static function readResponse( $handle, $limit = self::MAX_READ_BYTES, &$limitExceeded = false ) {
+		$body = '';
+		$limitExceeded = false;
+		curl_setopt( $handle, CURLOPT_WRITEFUNCTION,
+			static function ( $curl, $chunk ) use ( &$body, $limit, &$limitExceeded ) {
+				$length = strlen( $chunk );
+				if ( $length > $limit - strlen( $body ) ) {
+					$limitExceeded = true;
+					return 0;
+				}
+				$body .= $chunk;
+				return $length;
+			}
+		);
+		try {
+			$ok = curl_exec( $handle ) !== false;
+			// Setting RETURNTRANSFER clears cURL's error, so save the diagnostic first.
+			self::$lastResponseError = $limitExceeded ? "Response exceeds the $limit-byte limit" : curl_error( $handle );
+			return $ok ? $body : false;
+		} finally {
+			curl_setopt( $handle, CURLOPT_RETURNTRANSFER, true );
+		}
 	}
 
 	/**
@@ -1128,7 +1157,7 @@ class API {
 		];
 		$data = self::makeHTTPRequest( $url, [], true, true, [], [], $metricsArray );
 		if ( !$data ) {
-			$error = 'Curl error: ' . htmlspecialchars( curl_error( self::$globalCurl_handle ) );
+			$error = 'Curl error: ' . htmlspecialchars( self::$lastResponseError );
 			goto loginerror;
 		}
 		$err = json_decode( $data );
@@ -3605,7 +3634,7 @@ class API {
 				curl_setopt( self::$globalCurl_handle, CURLOPT_HEADER, 0 );
 				$header_size = curl_getinfo( self::$globalCurl_handle, CURLINFO_HEADER_SIZE );
 				$returnArray['headers'] = self::http_parse_headers( substr( $data, 0, $header_size ) );
-				$returnArray['error'] = curl_error( self::$globalCurl_handle );
+				$returnArray['error'] = self::$lastResponseError;
 				$returnArray['code'] = curl_getinfo( self::$globalCurl_handle, CURLINFO_HTTP_CODE );
 				// Header names can arrive in any case, so look this one up case-insensitively.
 				$runtimeError = array_change_key_case( $returnArray['headers'], CASE_LOWER )
@@ -6209,15 +6238,9 @@ class API {
 				$res = false;
 			}
 			while ( $res !== false && ( $row = mysqli_fetch_assoc( $res ) ) ) {
-				$flags = explode( ',', $row['old_flags'] );
+				$text = self::readLegacyRevisionText( $row );
 				// Unreadable earlier revisions make later matches unreliable. Ask the API for the remaining URLs.
-				if ( in_array( 'external', $flags, true ) ) break;
-				if ( in_array( 'gzip', $flags ) ) {
-					$text = @gzinflate( $row['old_text'] );
-					if ( $text === false ) break;
-				} else {
-					$text = $row['old_text'];
-				}
+				if ( $text === false ) break;
 				if ( IAVERBOSE ) echo "Scanning revision time {$row['rev_timestamp']}\n";
 				if ( empty( $urls ) ) break;
 				foreach ( $urls as $tid => $url ) {
@@ -6469,6 +6492,15 @@ class API {
 		}
 	}
 
+	/** Reject compressed revisions that exceed the byte limit. */
+	private static function readLegacyRevisionText( $row, $limit = self::MAX_READ_BYTES ) {
+		$flags = explode( ',', $row['old_flags'] );
+		if ( in_array( 'external', $flags, true ) ) return false;
+		if ( !in_array( 'gzip', $flags, true ) ) return $row['old_text'];
+		$text = @gzinflate( $row['old_text'], $limit );
+		return $text !== false && strlen( $text ) <= $limit ? $text : false;
+	}
+
 	/**
 	 * Read the legacy revision/text schema in the selected wiki database.
 	 * Newer MediaWiki schemas use slots/content; a failed legacy query falls back to the API.
@@ -6510,7 +6542,8 @@ class API {
 			curl_setopt( self::$globalCurl_handle, CURLOPT_FOLLOWLOCATION, 1 );
 			curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPHEADER, [] );
 			if ( IAVERBOSE ) echo "Making query: $url\n";
-			$data = curl_exec( self::$globalCurl_handle );
+			$data = self::readResponse( self::$globalCurl_handle );
+			if ( $data === false ) return false;
 			switch ( strtolower( trim( DECODEMETHOD ) ) ) {
 				case 'json_decode':
 					$data = json_decode( $data, true );
