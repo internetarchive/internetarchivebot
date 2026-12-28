@@ -136,7 +136,7 @@ $wikiCases = [
 	[ 'https://example.org/a&#12290;続き', 'https://example.org/a' ],
 	[ 'https://example.org/&#26085;本、東京', 'https://example.org/日本、東京' ],
 	[ "https://example.org/日本\u{3000}下の説明", 'https://example.org/日本' ],
-	[ "https://example.org/a.pdf\u{00a0}Details", 'https://example.org/a.pdf' ],
+	[ "https://example.org/a.pdf\u{00A0}Details", 'https://example.org/a.pdf' ],
 	[ 'https://example.org/日本</tvar>次項', 'https://example.org/日本' ],
 	[ "https://example.org/a.html。''説明''", 'https://example.org/a.html' ],
 	[ 'https://example.org/日本[[東京]]', 'https://example.org/日本' ],
