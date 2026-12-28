@@ -2786,10 +2786,22 @@ class Parser {
 	 */
 	protected function analyzeBareURL( &$returnArray, &$params ) {
 		if ( strpos( $params[0], "''" ) !== false ) $params[0] = substr( $params[0], 0, strpos( $params[0], "''" ) );
-		if ( stripos( $params[0], "%e3" ) === false && stripos( urlencode( $params[0] ), "%e3" ) !== false ) {
-			$params[0] = urldecode( substr( urlencode( $params[0] ), 0, stripos( urlencode( $params[0] ), "%e3" ) ) );
-		}
 		if ( strpos( $params[0], "\"" ) !== false ) $params[0] = substr( $params[0], 0, strpos( $params[0], "\"" ) );
+
+		$punctuationScan = $params[0];
+		if ( strpos( $punctuationScan, '。' ) !== false &&
+		     preg_match( '~\A(?:[a-z][a-z0-9+.-]*:)?//(?:[^\s/?#\[\]@]*@)?([^\s:/?#\[\]@]+)~iu',
+		                 $punctuationScan, $hostMatch, PREG_OFFSET_CAPTURE ) ) {
+			[ $host, $hostOffset ] = $hostMatch[1];
+			// Treat 。 between hostname labels as a dot. Keep byte offsets into the original URL.
+			$scanHost = preg_replace( '/(?<=[\p{L}\p{M}\p{N}])。(?=[\p{L}\p{N}])/u', '...', $host );
+			$punctuationScan = substr_replace( $punctuationScan, $scanHost, $hostOffset, strlen( $host ) );
+		}
+		// Strip adjacent prose punctuation only at the first non-ASCII character.
+		if ( preg_match( '/\A[\x00-\x7f]*+\K(?:[、。」』】〉》〕]|(?<=[A-Za-z0-9])[「『【〈《〔])/u',
+		                 $punctuationScan, $punctuation, PREG_OFFSET_CAPTURE ) ) {
+			$params[0] = substr( $params[0], 0, $punctuation[0][1] );
+		}
 
 		// Let's make sure we are not already inside a template
 		$relativePos = strpos( $returnArray['link_string'], $params[0] );
