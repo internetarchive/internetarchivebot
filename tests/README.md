@@ -1,0 +1,29 @@
+# Standalone PHP regression tests
+
+All standalone tests must pass on both PHP 7.4 and PHP 8.2. GitHub Actions
+runs the complete suite independently on each version.
+
+Run from the repository root with PHP and Python 3 installed:
+
+```sh
+python3 tools/lint/run-php-tests.py
+```
+
+The runner executes every top-level `tests/*.php` file in sorted order,
+in a separate PHP process with the repository root as its working
+directory. Tests must exit nonzero (for example, by throwing an
+exception) on failure. Do not rely on PHP assertions being enabled.
+Use subdirectories for fixtures and shared helpers.
+
+Tests must be deterministic and must not require live API calls, bot
+credentials or a database. A test that runs for more than 30 seconds
+is terminated along with its process group. Change the limit locally
+with `--timeout SECONDS`. The runner continues after failures and returns
+a nonzero exit status if any test fails, times out, or if there are no tests.
+
+The runner targets Linux and other POSIX systems, including macOS.
+Run its own tests with:
+
+```sh
+python3 tools/lint/test-run-php-tests.py
+```
