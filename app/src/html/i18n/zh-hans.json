@@ -425,6 +425,8 @@
 	"domaininterfaceinstructions1c": "为避免搜索结果过多或服务器崩溃，搜索关键词不得少于5字符。",
 	"domaininterfaceinstructions1d": "或者，您可以开启完全匹配搜索。这样的搜索可以解除限制，但只会返回与输入内容完全匹配的结果。",
 	"domaininterfaceinstructions1e": "使用此工具更改数据对相关网址有重要影响，请慎重操作。所有操作都记录在案。",
+	"domaininterfaceinstructions1f": "您可以使用^表示域名开头，$表示域名结尾，*表示域名整体部分，从而缩小搜索范围。例如，*.example.com$会查找example.com及其所有子域名，例如www.example.com，但不会查找myexample.com或example.com.au。*只能表示域名整体部分，因此ex*ample无效。",
+	"domainsearchpatterninvalid": "该搜索模式无法使用。^只能放在开头，$只能放在结尾，*只能用于域名整体部分，例如*.example.com。",
 	"domaininterfaceinstructions2": "搜索结果的加载可能需要点时间，从列表中选择要修改的网域，然后点击网页底部的“提交”。",
 	"domaininterfaceinstructions3": "该工具会在页面右侧（下半部分）显示受影响的页面和URL列表，以及选定的域名。在页面左侧（上半部分），您可以设置全局域名状态或更改现有URL的状态。进行更改时，请注意以下事项：",
 	"domaininterfaceinstructions3a": "选择“有效”或“无效”只会更改现有URL。这些URL仍然可以单独修改。如果全局域名状态生效，选择任一选项都会移除该全局状态。",
@@ -750,6 +752,7 @@
 	"archivealivelocked": "已锁定：本wiki的新链接在添加时就已经保存到Wayback Machine。",
 	"convert_archives": "将档案转换成长格式",
 	"convert_archives_encoding": "规范存档的URL编码",
+	"leave_archive_urls": "如果引用的URL已经是存档，则不更改引用。",
 	"convert_to_cites": "将普通链接转换为引用模板",
 	"tmladdarchivetalkonly": "添加了仅通话的存档",
 	"tmladdarchivetalkonlyplaceholder": "这是在仅通话消息中使用的列表项，用于建议添加存档URL。",
@@ -872,5 +875,9 @@
 	"archivecopy": "存档副本",
 	"pipelinelagwarning": "目前该机器人负载较高。这可能会导致处理您的请求的延误。目前估计的延误为{{lagminutes}}分{{lagseconds}}秒。",
 	"pipelinelagwarningheader": "高负载警告",
-	"timeoutnotice": "如果您遇到页面超时，代表您的请求可能仍在处理中。请稍等一下，再检查机器人是否已代表您进行编辑。"
+	"timeoutnotice": "如果您遇到页面超时，代表您的请求可能仍在处理中。请稍等一下，再检查机器人是否已代表您进行编辑。",
+	"captcharequiredheader": "需要CAPTCHA",
+	"captcharequiredmessage": "该wiki要求您先完成CAPTCHA验证才能接受此编辑。请在下方完成验证，然后再次分析页面。",
+	"captchaprompt": "请完成CAPTCHA验证",
+	"captchaimagealt": "来自该wiki的CAPTCHA图像"
 }
