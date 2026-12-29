@@ -3675,18 +3675,10 @@ class API {
 					}
 				}
 			}
-			if ( !$centralized ) {
-				$limit = 50;
-			} else $limit = 3;
-			// How many times to ask about a URL whose lookup keeps failing before leaving it unknown.
-			$errorAttemptLimit = 3;
-			$errorAttempts = [];
-			$i = 0;
-			$bom = pack( 'H*', 'EFBBBF' );
-			while ( !empty( $post ) && $i < $limit ) {
-				$i++;
+			$request = static function ( $post, $limit ) use ( $url ) {
+				global $curlLastHeaders;
 				$tpost = implode( "\n", $post );
-				$tpost = str_replace( $bom, '', $tpost );
+				$tpost = str_replace( pack( 'H*', 'EFBBBF' ), '', $tpost );
 				curl_setopt( self::$globalCurl_handle, CURLOPT_HEADER, 1 );
 				if ( IAVERBOSE ) echo "Posting to $url\n";
 				$metricsArray = [
@@ -3711,49 +3703,23 @@ class API {
 				// Header names can arrive in any case, so look this one up case-insensitively.
 				$runtimeError = array_change_key_case( $returnArray['headers'], CASE_LOWER )
 				                ['x-archive-wayback-runtime-error'] ?? false;
-				$t = trim( substr( $data, $header_size ) );
-				$data = json_decode( $t, true );
-				$pendingCount = count( $post );
-				$results = ( is_array( $data ) && is_array( $data['results'] ?? null ) ) ? $data['results'] : [];
-				foreach ( $results as $result ) {
-					if ( !self::validAvailabilityRow( $result, $post ) ) continue;
-					$tag = $result['tag'];
-					// A snapshot wins over any error.  Without one, an error means the lookup failed,
-					// so the empty answer doesn't prove there's no snapshot.
-					$lookupError = false;
-					if ( !isset( $result['archived_snapshots']['closest'] ) ) {
-						if ( !empty( $result['error'] ) ) {
-							$lookupError = self::describeAvailabilityError( $result['error'] );
-						} elseif ( $runtimeError !== false ) $lookupError = $runtimeError;
-					}
-					if ( $lookupError !== false ) {
-						$returnArray['runtime_errors'][$tag] = $lookupError;
-						$returnArray['results'][$tag] = null;
-						$errorAttempts[$tag] = ( $errorAttempts[$tag] ?? 0 ) + 1;
-						// Leave it queued so the next attempt asks again.
-						if ( $errorAttempts[$tag] < $errorAttemptLimit ) continue;
-						// Still failing, so stop asking.  The status stays unknown and the next run asks again.
-						// The central worker gets the failed answer itself, so the waiting client sees the error.
-						if ( $centralized ) $returnArray['results'][$tag] = $result;
-					} else {
-						unset( $returnArray['runtime_errors'][$tag] );
-						if ( $centralized ) {
-							$returnArray['results'][$tag] = $result;
-						} elseif ( isset( $result['archived_snapshots']['closest'] ) ) {
-							$returnArray['results'][$tag] = $result['archived_snapshots']['closest'];
-						} else $returnArray['results'][$tag] = false;
-					}
-					unset( $post[$tag] );
+				$t = trim( substr( (string)$data, $header_size ) );
+				$returnArray['body'] = $t;
+				$returnArray['runtime_error'] = $runtimeError;
+				// makeHTTPRequest returns null on a retryable status, but the
+				// cURL header callback still has the final Retry-After value.
+				$returnArray['retry_after'] = $curlLastHeaders['retry-after'][0] ?? null;
+				return $returnArray;
+			};
+			[ $returnArray, $post, $t ] = self::queryAvailabilityBatch( $post, $centralized, $returnArray, $request,
+				static function () {
+					return hrtime( true ) / 1000000000;
+				},
+				static function ( $seconds ) {
+					sleep( $seconds );
 				}
-				// Back off before retrying when this attempt resolved nothing, instead of hammering the API.
-				if ( !empty( $post ) && count( $post ) === $pendingCount && $i < $limit ) sleep( min( $i, 10 ) );
-			}
+			);
 			$body = "";
-			// Queue workers need an entry for every pending URL. Direct callers use an empty
-			// result to detect a total failure, so only fill in omissions on partial replies.
-			if ( $centralized || !empty( $returnArray['results'] ) ) {
-				$returnArray['results'] += array_fill_keys( array_keys( $post ), null );
-			}
 			// Report URLs that never got a usable answer, even when the API responded with a 200.
 			if ( !empty( $post ) ) {
 				global $sentryDSN;
@@ -3785,6 +3751,103 @@ class API {
 
 		// Always return what was gathered; a bad final attempt must not discard earlier results.
 		return $returnArray;
+	}
+
+	/**
+	 * Resolve an availability batch, leaving unfinished requests unknown.
+	 * The transport and monotonic clock/sleep callbacks also permit offline outage tests.
+	 */
+	private static function queryAvailabilityBatch( $post, $centralized, $returnArray, $request, $clock, $pause ) {
+		// Preserve the central worker's existing three rounds of three HTTP attempts.
+		// Direct callers use one HTTP attempt per round, rather than up to 50 x 50 attempts.
+		$limit = $centralized ? 3 : 50;
+		$maxAttempts = $centralized ? 3 : 1;
+		$errorAttemptLimit = 3;
+		$errorAttempts = [];
+		$lastProgress = $clock();
+		$backoff = 1;
+		$t = '';
+		for ( $i = 1; $post && $i <= $limit; $i++ ) {
+			// Never start a new direct transfer after 30 minutes without progress.
+			// An in-flight request retains its existing cURL transfer timeout.
+			if ( !$centralized && $i > 1 && $clock() - $lastProgress >= 30 * 60 ) break;
+			$response = $request( $post, $maxAttempts );
+			$returnArray['headers'] = $response['headers'];
+			$returnArray['error'] = $response['error'];
+			$returnArray['code'] = $response['code'];
+			$runtimeError = $response['runtime_error'];
+			$t = $response['body'];
+			$data = json_decode( $t, true );
+			$pendingCount = count( $post );
+			$results = ( is_array( $data ) && is_array( $data['results'] ?? null ) ) ? $data['results'] : [];
+			foreach ( $results as $result ) {
+				if ( !self::validAvailabilityRow( $result, $post ) ) continue;
+				$tag = $result['tag'];
+				// A snapshot wins over any error.  Without one, an error means the lookup failed,
+				// so the empty answer doesn't prove there's no snapshot.
+				$lookupError = false;
+				if ( !isset( $result['archived_snapshots']['closest'] ) ) {
+					if ( !empty( $result['error'] ) ) {
+						$lookupError = self::describeAvailabilityError( $result['error'] );
+					} elseif ( $runtimeError !== false ) $lookupError = $runtimeError;
+				}
+				if ( $lookupError !== false ) {
+					$returnArray['runtime_errors'][$tag] = $lookupError;
+					$returnArray['results'][$tag] = null;
+					$errorAttempts[$tag] = ( $errorAttempts[$tag] ?? 0 ) + 1;
+					// Leave it queued so the next attempt asks again.
+					if ( $errorAttempts[$tag] < $errorAttemptLimit ) continue;
+					// Still failing, so stop asking.  The status stays unknown and the next run asks again.
+					// The central worker gets the failed answer itself, so the waiting client sees the error.
+					if ( $centralized ) $returnArray['results'][$tag] = $result;
+				} else {
+					unset( $returnArray['runtime_errors'][$tag] );
+					if ( $centralized ) {
+						$returnArray['results'][$tag] = $result;
+					} elseif ( isset( $result['archived_snapshots']['closest'] ) ) {
+						$returnArray['results'][$tag] = $result['archived_snapshots']['closest'];
+					} else $returnArray['results'][$tag] = false;
+				}
+				unset( $post[$tag] );
+			}
+			if ( !$post || $i >= $limit ) break;
+			$madeProgress = count( $post ) < $pendingCount;
+			if ( $centralized ) {
+				// Keep the existing queue-worker retry schedule.
+				if ( !$madeProgress ) $pause( min( $i, 10 ) );
+				continue;
+			}
+
+			$now = $clock();
+			if ( $madeProgress ) {
+				$lastProgress = $now;
+				$backoff = 1;
+			}
+
+			// One retry layer owns both the HTTP retry delay and retries of
+			// incomplete/invalid availability responses and transport failures.
+			$delay = self::retryDelay( $response['code'], $response['retry_after'], $backoff );
+			// Do not retry a permanent HTTP error such as a bad request or forbidden endpoint.
+			if ( $delay === null && $response['code'] >= 400 ) break;
+			if ( !$madeProgress ) $delay = $delay ?? $backoff;
+			if ( $delay !== null ) {
+				$retryAt = $now + $delay;
+				// Never shorten Retry-After merely to squeeze in another attempt.
+				if ( $retryAt >= $lastProgress + 30 * 60 ) break;
+				while ( ( $remaining = $retryAt - $clock() ) > 0 ) {
+					$pause( (int)ceil( $remaining ) );
+				}
+			}
+			if ( !$madeProgress ) $backoff = min( $backoff * 2, 60 );
+		}
+
+		// Queue workers need an entry for every pending URL. Direct callers use an empty
+		// result to detect a total failure, so only fill in omissions on partial replies.
+		if ( $centralized || !empty( $returnArray['results'] ) ) {
+			$returnArray['results'] += array_fill_keys( array_keys( $post ), null );
+		}
+
+		return [ $returnArray, $post, $t ];
 	}
 
 	/**
