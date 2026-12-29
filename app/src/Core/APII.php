@@ -299,6 +299,65 @@ class API {
 		$this->db = new $tmp( $this );
 	}
 
+	// Workers own their progress so a parser cannot advance it past a deferred failure.
+	private static $workerAnalysis = false;
+
+	public static function workerManagesCheckpoint() {
+		return self::$workerAnalysis;
+	}
+
+	private static function logWorkerException( $pageID, $context, Throwable $error ) {
+		// Keep arguments out of the trace: they can contain API credentials or page contents.
+		$trace = [];
+		foreach ( $error->getTrace() as $index => $frame ) {
+			$trace[] = "#$index " . ( $frame['file'] ?? '[internal function]' ) . ':' .
+				( $frame['line'] ?? '?' ) . ' ' . ( $frame['class'] ?? '' ) .
+				( $frame['type'] ?? '' ) . $frame['function'] . '()';
+		}
+		error_log( "Page $pageID $context: " . get_class( $error ) . ': ' . $error->getMessage() .
+			' in ' . $error->getFile() . ':' . $error->getLine() . "\nStack trace:\n" . implode( "\n", $trace ) );
+	}
+
+	/** Return statistics, false for normal non-analysis, or null for an exception. */
+	public static function analyzeWorkerPage( $title, $pageID, $config, $cached = false, &$failure = null ) {
+		$failure = null;
+		$client = null;
+		$previousWorkerAnalysis = self::$workerAnalysis;
+		self::$workerAnalysis = true;
+		try {
+			self::enableProfiling();
+			$apiClass = APIICLASS;
+			$parserClass = PARSERCLASS;
+			$client = new $apiClass( $title, $pageID, $config, $cached );
+			$parser = new $parserClass( $client );
+			$analyzing = true;
+			$result = $parser->analyzePage();
+			if ( $result !== false && !is_array( $result ) ) throw new UnexpectedValueException( 'No page statistics' );
+			return $result;
+		} catch ( Throwable $error ) {
+			// Only repeatable parser errors qualify. Keep retrying setup and service exceptions.
+			if ( isset( $analyzing ) && ( $error instanceof TypeError || $error instanceof ArithmeticError ) ) {
+				$failure = get_class( $error ) . ':' . $error->getFile() . ':' . $error->getLine();
+			}
+			self::logWorkerException( $pageID, 'analysis failed', $error );
+			return null;
+		} finally {
+			try {
+				if ( $client !== null ) $client->closeResources();
+			} catch ( Throwable $error ) {
+				self::logWorkerException( $pageID, 'resource cleanup failed', $error );
+			}
+			try {
+				self::disableProfiling( $pageID, $title );
+			} catch ( Throwable $error ) {
+				self::$profiling_enabled = false;
+				self::logWorkerException( $pageID, 'profiler cleanup failed', $error );
+			} finally {
+				self::$workerAnalysis = $previousWorkerAnalysis;
+			}
+		}
+	}
+
 	/**
 	 * Retrieve the wikitext of multiple pages
 	 *

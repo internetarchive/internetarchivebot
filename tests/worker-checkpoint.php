@@ -92,14 +92,17 @@ $oldLog = ini_set( 'error_log', $log );
 $oldLocale = setlocale( LC_ALL, 0 );
 try {
 	$fresh = [ 'return' => [], 'pages' => false ];
-	$batches = [ 'missing' => '', 'empty' => serialize( [ 'return' => [], 'pages' => [] ] ),
+	$completed = [ 'return' => [], 'pages' => [] ];
+	$batches = [ 'missing' => '', 'empty' => serialize( $completed ),
 		'corrupt' => 'broken', 'valid' => serialize( $batch ) ];
 	$runs = [ 'missing' => '', 'corrupt' => 'broken', 'valid' => serialize( $stats ) ];
 	foreach ( $batches as $kind => $c ) {
 		foreach ( $runs as $state => $raw ) {
 			file_put_contents( $log, '' );
 			$case = "Batch $kind, statistics $state";
-			testWorkerStartup( [ 'c' => $c, 'stats' => $raw ], $kind === 'valid' ? $batch : $fresh,
+			// A completed scan must not fetch the first batch again on restart.
+			$expectedBatch = $kind === 'valid' ? $batch : ( $kind === 'empty' ? $completed : $fresh );
+			testWorkerStartup( [ 'c' => $c, 'stats' => $raw ], $expectedBatch,
 				$state === 'valid', $case );
 			$messages = file_get_contents( $log );
 			if ( substr_count( $messages, 'Invalid saved page batch' ) !== (int)( $kind === 'corrupt' ) ||

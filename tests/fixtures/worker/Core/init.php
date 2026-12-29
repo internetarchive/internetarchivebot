@@ -3,6 +3,8 @@
 // Offline bootstrap for the deadlink.php checkpoint tests.
 define( 'BOTLOCALE', serialize( 'C' ) );
 define( 'BOTLANGUAGE', 'en' );
+define( 'DEBUG', false );
+define( 'LIMITEDRUN', false );
 
 class Memory {
 	public static function clean() {
