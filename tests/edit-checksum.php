@@ -59,7 +59,7 @@ class Wiki {
 		$warnings = [];
 		$name = isset( $request['appendtext'] ) ? 'appendtext' : 'text';
 		$text = $request[$name] . ( self::$damage ? '?' : '' );
-		$clean = preg_replace( '/(?<=\n)\x{33A}/u', "\u{25CC}\u{33A}", $text );
+		$clean = preg_replace( '/(?<=\n)\x{033A}/u', "\u{25CC}\u{033A}", $text );
 		if ( $clean !== $text ) {
 			$warnings = [ 'warnings' => [ 'edit' => [ '*' =>
 				"The value passed for \"$name\" contains invalid or non-normalized data. Textual data should be valid." ] ] ];
@@ -102,7 +102,7 @@ $metrics->setAccessible( true );
 $metrics->setValue( null, new MetricsDriver() );
 
 $plain = "First line.\n== Heading ==";
-$accent = "First line.\n\u{33A}\n== Heading ==";
+$accent = "First line.\n\u{033A}\n== Heading ==";
 // Name => [ text, section, damaged on the way, protected page, expected hashes sent, expected result, logged failure ]
 $cases = [
 	'A normal edit' => [ $plain, false, false, false, [ true ], 12, null ],
