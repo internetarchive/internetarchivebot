@@ -1985,6 +1985,14 @@ class API {
 		$data2 = self::makeHTTPRequest( API, $post, true, true, $keys, [], $metricsArray );
 		if ( IAVERBOSE ) echo "Posting to: " . API . "\n";
 		$data = json_decode( $data2, true );
+		// The wiki cleans up the text before it checks the hash, and its rules can be newer than ours.  Then the hash never
+		// matches, and a warning says that the text was changed, so send the edit again without the hash.  A mismatch
+		// without that warning means the text was damaged on the way.
+		if ( isset( $post['md5'] ) && ( $data['error']['code'] ?? "" ) == "badmd5" &&
+		     strpos( $data['warnings']['edit']['*'] ?? "", 'text" contains invalid or non-normalized data' ) !== false ) {
+			unset( $post['md5'] );
+			goto repeatEditRequest;
+		}
 		if ( isset( $data['edit'] ) && $data['edit']['result'] == "Success" && !isset( $data['edit']['nochange'] ) ) {
 			if ( self::$rateLimit !== false ) {
 				self::$lastEdits[time()][] = $data['edit']['newrevid'];
