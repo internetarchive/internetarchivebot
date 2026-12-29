@@ -29,5 +29,20 @@ jobs:
       - name: Test the regression runner
         run: python3 tools/lint/test-run-php-tests.py
 
+      - name: Start the runner's MySQL server
+        env:
+          MYSQL_PWD: root
+        run: |
+          sudo systemctl start mysql.service
+          socket="$(mysql --protocol=socket --user=root --batch --skip-column-names -e 'SELECT @@socket')"
+          test -S "$socket"
+          echo "IABOT_TEST_MYSQL_SOCKET=$socket" >> "$GITHUB_ENV"
+
       - name: Execute PHP regression tests
-        run: python3 tools/lint/run-php-tests.py
+        env:
+          IABOT_TEST_MYSQL_USER: root
+          IABOT_TEST_MYSQL_PASSWORD: root
+        run: |
+          # Fail rather than silently skip the availability database regression test.
+          test -S "$IABOT_TEST_MYSQL_SOCKET"
+          python3 tools/lint/run-php-tests.py

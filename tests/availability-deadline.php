@@ -2,7 +2,7 @@
 
 require_once __DIR__ . '/../app/src/Core/APII.php';
 
-class DB {
+class AvailabilityDeadlineDBStub {
 	public static $rows = [];
 	public static $count = '0';
 	public static $readFailure = false;
@@ -41,6 +41,8 @@ class DB {
 	}
 }
 
+class_alias( AvailabilityDeadlineDBStub::class, 'DB' );
+
 function expectSame( $expected, $actual, $message ) {
 	if ( $expected !== $actual ) {
 		throw new RuntimeException( $message . ': expected ' . var_export( $expected, true ) .
@@ -66,9 +68,9 @@ function runWait( $name, $ids, $events, $expected, $expectedTime, $initialCount 
 	$clock = static function () use ( &$time ) {
 		return $time;
 	};
-	$pause = static function () use ( &$time, $step, $applyEvent, $name ) {
+	$pause = static function () use ( &$time, $step, $applyEvent, $name, $expectedTime ) {
 		$time += $step;
-		if ( $time > 1800 ) throw new RuntimeException( "$name did not finish" );
+		if ( $time > $expectedTime ) throw new RuntimeException( "$name did not finish on time" );
 		$applyEvent( $time );
 	};
 	$method = new ReflectionMethod( API::class, 'waitForAvailability' );
@@ -85,7 +87,6 @@ $success = row( 1, 'response' );
 $failure = row( 2 );
 $pending = row( 0 );
 
-putenv( 'IABOT_AVAILABILITY_BATCH_IDLE_SECONDS' );
 runWait( 'empty batch', [], [], [], 0 );
 expectSame( [], DB::$polls, 'empty batch performs no row reads' );
 expectSame( 0, DB::$countReads, 'empty batch performs no counter reads' );
@@ -93,87 +94,96 @@ expectSame( 0, DB::$countReads, 'empty batch performs no counter reads' );
 runWait( 'already complete', [ 4, 5 ], [ 0 => [ 'rows' => [ 4 => $success, 5 => $failure ] ] ],
          [ 4 => $success, 5 => $failure ], 0 );
 
-runWait( 'stalled from the start', [ 4 ], [ 0 => [ 'rows' => [ 4 => $pending ] ] ], [], 300 );
+runWait( 'stalled from the start', [ 4 ], [ 0 => [ 'rows' => [ 4 => $pending ] ] ], [], 1800 );
 
 runWait( 'busy queue for over twelve minutes', [ 4 ], [
 	240 => [ 'count' => '13' ], 480 => [ 'count' => '14' ], 720 => [ 'count' => '15' ],
 	780 => [ 'count' => '16', 'rows' => [ 4 => $success ] ],
 ], [ 4 => $success ], 780, '12' );
 
-putenv( 'IABOT_AVAILABILITY_BATCH_IDLE_SECONDS=600' );
-runWait( 'busy queue with abandoned request', [ 4, 5 ], [
-	240 => [ 'count' => '1', 'rows' => [ 4 => $success ] ],
-	480 => [ 'count' => '2' ], 720 => [ 'count' => '3' ]
-], [ 4 => $success ], 840 );
-runWait( 'collect before batch timeout', [ 4 ], [
-	240 => [ 'count' => '1' ], 480 => [ 'count' => '2' ], 600 => [ 'rows' => [ 4 => $success ] ]
-], [ 4 => $success ], 600 );
-putenv( 'IABOT_AVAILABILITY_BATCH_IDLE_SECONDS=10' );
-runWait( 'ignore unsafe short limit', [ 4 ], [ 240 => [ 'count' => '1' ] ], [], 540 );
-putenv( 'IABOT_AVAILABILITY_BATCH_IDLE_SECONDS' );
+// A worker in its retry loop may not complete any request for up to 28 minutes.
+foreach ( [ 600, 780, 1680 ] as $retryDuration ) {
+	runWait( "worker completes after $retryDuration seconds", [ 4 ], [
+		$retryDuration => [ 'count' => '1', 'rows' => [ 4 => $failure ] ],
+	], [ 4 => $failure ], $retryDuration );
+}
 
-runWait( 'external completion followed by stall', [ 4 ], [ 240 => [ 'count' => '1' ] ], [], 540 );
+// Other clients' completions keep our request alive through a multi-hour backlog.
+runWait( 'busy queue for three hours', [ 4, 5 ], [
+	60 => [ 'count' => '1', 'rows' => [ 4 => $success ] ],
+	1500 => [ 'count' => '2' ], 3000 => [ 'count' => '3' ], 4500 => [ 'count' => '4' ],
+	6000 => [ 'count' => '5' ], 7500 => [ 'count' => '6' ], 9000 => [ 'count' => '7' ],
+	10500 => [ 'count' => '8' ],
+	10800 => [ 'count' => '9', 'rows' => [ 5 => $success ] ],
+], [ 4 => $success, 5 => $success ], 10800 );
+
+runWait( 'busy queue eventually stalls with a missing request', [ 4, 5 ], [
+	60 => [ 'count' => '1', 'rows' => [ 4 => $success ] ],
+	1500 => [ 'count' => '2' ], 3000 => [ 'count' => '3' ], 4500 => [ 'count' => '4' ],
+], [ 4 => $success ], 6300 );
+
+runWait( 'external completion followed by stall', [ 4 ], [ 240 => [ 'count' => '1' ] ], [], 2040 );
 
 runWait( 'new enqueues and pending updates are not progress', [ 4 ], [
 	60 => [ 'rows' => [ 8 => $pending ] ],
 	240 => [ 'rows' => [ 4 => [ 'request_status' => 0, 'request_update' => 'later' ], 9 => $pending ] ],
-], [], 300 );
+], [], 1800 );
 
 runWait( 'progress exactly at inactivity boundary', [ 4 ], [
-	300 => [ 'count' => '1' ], 600 => [ 'count' => '2', 'rows' => [ 4 => $success ] ],
-], [ 4 => $success ], 600 );
+	1800 => [ 'count' => '1' ], 3600 => [ 'count' => '2', 'rows' => [ 4 => $success ] ],
+], [ 4 => $success ], 3600 );
 
 runWait( 'progress just before inactivity boundary', [ 4 ], [
-	298 => [ 'count' => '1' ], 598 => [ 'count' => '2', 'rows' => [ 4 => $success ] ],
-], [ 4 => $success ], 598, '0', 2 );
+	1798 => [ 'count' => '1' ], 3598 => [ 'count' => '2', 'rows' => [ 4 => $success ] ],
+], [ 4 => $success ], 3598, '0', 2 );
 
 $polls = runWait( 'partial success and failure are preserved despite missing request', [ 4, 5, 6 ], [
 	0 => [ 'rows' => [ 4 => $pending, 5 => $pending, 6 => $pending ] ],
 	60 => [ 'count' => '1', 'rows' => [ 4 => $success ] ],
 	120 => [ 'count' => '2', 'rows' => [ 5 => $failure ], 'remove' => [ 6 ] ],
-], [ 4 => $success, 5 => $failure ], 420 );
+], [ 4 => $success, 5 => $failure ], 1920 );
 expectSame( [ 5, 6 ], $polls[2], 'collected ID is excluded from next poll' );
 expectSame( [ 6 ], $polls[3], 'terminal failure is excluded from subsequent polls' );
 
 runWait( 'incremental collection survives later row expiry', [ 4, 5 ], [
 	60 => [ 'count' => '1', 'rows' => [ 4 => $success ] ],
-	240 => [ 'count' => '2', 'remove' => [ 4 ] ],
-	480 => [ 'count' => '3' ],
-	720 => [ 'count' => '4', 'rows' => [ 5 => $failure ] ],
-], [ 4 => $success, 5 => $failure ], 720 );
+	1500 => [ 'count' => '2' ],
+	1920 => [ 'count' => '3', 'remove' => [ 4 ] ],
+	3000 => [ 'count' => '4', 'rows' => [ 5 => $failure ] ],
+], [ 4 => $success, 5 => $failure ], 3000 );
 
 runWait( 'own terminal result counts even if global read is unavailable', [ 4, 5 ], [
 	120 => [ 'rows' => [ 4 => $failure ] ],
-], [ 4 => $failure ], 420, null );
+], [ 4 => $failure ], 1920, null );
 
 runWait( 'first successful counter read is only a baseline', [ 4 ], [
 	240 => [ 'count' => '1000' ],
-], [], 300, null );
+], [], 1800, null );
 
 runWait( 'intermittent read failure keeps previous baseline', [ 4 ], [
 	60 => [ 'count' => null, 'readFailure' => true ],
 	120 => [ 'count' => '21', 'readFailure' => false ],
-], [], 420, '20' );
+], [], 1920, '20' );
 
 runWait( 'persistent database read failures do not reset inactivity', [ 4, 5 ], [
 	60 => [ 'count' => '1', 'rows' => [ 4 => $success ] ],
 	120 => [ 'count' => null, 'readFailure' => true ],
-], [ 4 => $success ], 360 );
+], [ 4 => $success ], 1860 );
 
 runWait( 'counter decrease is not progress', [ 4 ], [
 	240 => [ 'count' => '0' ],
-], [], 300, '20' );
+], [], 1800, '20' );
 
 runWait( 'counter can advance after a reset', [ 4 ], [
 	60 => [ 'count' => '0' ],
 	240 => [ 'count' => '1' ],
-], [], 540, '20' );
+], [], 2040, '20' );
 
 runWait( 'unsigned BIGINT increments remain distinguishable', [ 4 ], [
 	240 => [ 'count' => '18446744073709551615' ],
-], [], 540, '18446744073709551614' );
+], [], 2040, '18446744073709551614' );
 
-runWait( 'decimal digit boundary', [ 4 ], [ 240 => [ 'count' => '10' ] ], [], 540, '9' );
+runWait( 'decimal digit boundary', [ 4 ], [ 240 => [ 'count' => '10' ] ], [], 2040, '9' );
 
 runWait( 'duplicate numeric-string IDs are collected once', [ 'a' => '4', 'b' => 4 ], [
 	0 => [ 'rows' => [ 4 => $success ] ],

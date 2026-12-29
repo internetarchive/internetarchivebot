@@ -3634,10 +3634,7 @@ class API {
 		};
 		$remaining = array_fill_keys( $ids, true );
 		$completed = [];
-		$lastProgress = $lastResult = $clock();
-		// Optional operator policy. A busy queue can legitimately take longer than five minutes.
-		$batchIdle = filter_var( getenv( 'IABOT_AVAILABILITY_BATCH_IDLE_SECONDS' ), FILTER_VALIDATE_INT,
-			[ 'options' => [ 'min_range' => 300 ] ] );
+		$lastProgress = $clock();
 		$lastCount = DB::getAvailabilityCompletionCount();
 
 		while ( $remaining ) {
@@ -3654,8 +3651,6 @@ class API {
 			}
 			if ( !$remaining ) break;
 
-			if ( $progress ) $lastResult = $clock();
-
 			// The persistent counter includes other clients' completions, even if their rows
 			// have already been deleted. Compare decimal strings to avoid BIGINT overflow.
 			$count = DB::getAvailabilityCompletionCount();
@@ -3669,8 +3664,8 @@ class API {
 			}
 			$now = $clock();
 			if ( $progress ) $lastProgress = $now;
-			if ( $batchIdle !== false && $now - $lastResult >= $batchIdle ) break;
-			if ( $now - $lastProgress >= 300 ) break;
+			// The worker can retry connection timeouts for up to 28 minutes.
+			if ( $now - $lastProgress >= 30 * 60 ) break;
 			$pause();
 		}
 

@@ -1287,40 +1287,6 @@ class DB {
 	}
 
 	/**
-	 * Retrieve all requested IDs
-	 *
-	 * @access    public
-	 * @static
-	 * @return array|bool
-	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
-	 *
-	 * @author    Maximilian Doerr (Cyberpower678)
-	 */
-	public static function getAvailabilityRequestIDs( $ids, $failIfPending = false, $clearOnSuccess = false ) {
-		$sql = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_availability_requests WHERE";
-		if ( $failIfPending ) $sql .= " request_status > 0 AND";
-		$idSnippet = " request_id IN ('" . implode( '\', \'', $ids ) . "');";
-		$sql .= $idSnippet;
-		$returnArray = [];
-		$requestsPending = false;
-		if ( $res = self::query( $sql ) ) {
-			while ( $result = mysqli_fetch_assoc( $res ) ) {
-				$returnArray[$result['request_id']] = $result;
-				if ( $result['request_status'] == 0 ) $requestsPending = true;
-				while ( ( $tid = array_search( $result['request_id'], $ids ) ) !== false ) unset( $ids[$tid] );
-			}
-		}
-		if ( $failIfPending && !empty( $ids ) ) return false;
-		if ( $clearOnSuccess && !$requestsPending ) {
-			$sql = "DELETE FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_availability_requests WHERE$idSnippet";
-			self::query( $sql );
-		}
-
-		return $returnArray;
-	}
-
-	/**
 	 * Return the durable, queue-wide completion count, or null if it is unavailable.
 	 * Return a decimal string to preserve the full unsigned BIGINT range.
 	 */
