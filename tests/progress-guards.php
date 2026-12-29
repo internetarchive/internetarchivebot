@@ -104,15 +104,19 @@ if ( !extension_loaded( 'mysqli' ) && !extension_loaded( 'curl' ) ) {
     }
 
 	function curl_setopt( $handle, $option, $value ) {
+		if ( $option === CURLOPT_URL ) $handle->url = $value;
 		if ( $option === CURLOPT_WRITEFUNCTION ) $handle->writer = $value;
 		if ( $option === CURLOPT_RETURNTRANSFER ) unset( $handle->writer );
 		return true;
 	}
 
 	function curl_exec( $handle ) {
-		global $httpReplies;
+		global $httpReplies, $httpRequests;
 		if ( !$httpReplies ) throw new RuntimeException( 'Unexpected extra HTTP request' );
-		$body = json_encode( array_shift( $httpReplies ) );
+		$httpRequests[] = $handle->url;
+		$reply = array_shift( $httpReplies );
+		if ( $reply === false ) return false;
+		$body = is_string( $reply ) ? $reply : json_encode( $reply );
 		if ( isset( $handle->writer ) ) return ( $handle->writer )( $handle, $body ) === strlen( $body );
 		return $body;
 	}
@@ -137,6 +141,7 @@ function progressCheck( $expected, $actual, $label ) {
 	if ( $expected !== $actual ) throw new RuntimeException( $label . ': unexpected result' );
 }
 
+$httpRequests = [];
 progressSetStatic( API::class, 'globalCurl_handle', new stdClass() );
 progressSetStatic( API::class, 'metricsHandler', new MetricsDriver() );
 progressSetStatic( API::class, 'titlesLimit', 1 );
@@ -184,6 +189,105 @@ progressCheck( [], $httpReplies, 'redirect chunk requests consumed' );
 $httpReplies = [ [ 'query' => [ 'allpages' => [ [ 'pageid' => 1 ] ] ], 'continue' => [] ] ];
 progressCheck( false, API::getAllArticles( 10, [] ), 'failed listing' );
 progressCheck( [], $httpReplies, 'listing request consumed' );
+
+// Exercise getSiteMatrix() through the same offline HTTP path as the other callers.
+// Verify both the returned wiki and every outgoing query, including the immutable base parameters.
+function matrixProgressScenario( $label, $replies, $expected, $queryTokens, $wiki = 'testwiki' ) {
+	global $httpReplies, $httpRequests;
+	$httpReplies = $replies;
+	$httpRequests = [];
+	progressCheck( $expected, API::getSiteMatrix( $wiki ), "$label: lookup result" );
+	progressCheck( [], $httpReplies, "$label: all expected replies consumed" );
+	$base = [
+		'action' => 'sitematrix',
+		'format' => 'json',
+		'smtype' => 'language|special',
+		'smstate' => 'all',
+		'smlangprop' => 'code|name|site|dir|localname',
+		'smsiteprop' => 'url|dbname|code|sitename|lang',
+		'smlimit' => 'max'
+	];
+	progressCheck( count( $queryTokens ), count( $httpRequests ), "$label: request count" );
+	foreach ( $httpRequests as $index => $url ) {
+		progressCheck( API, strstr( $url, '?', true ), "$label: API endpoint" );
+		parse_str( parse_url( $url, PHP_URL_QUERY ), $params );
+		$expectedParams = $base + $queryTokens[$index];
+		ksort( $params );
+		ksort( $expectedParams );
+		progressCheck( $expectedParams, $params, "$label: request $index parameters" );
+	}
+}
+
+$site = [ 'dbname' => 'testwiki', 'url' => 'https://test.example.invalid', 'closed' => '' ];
+$otherSite = [ 'dbname' => 'otherwiki', 'url' => 'https://other.example.invalid' ];
+$ordinary = [ 'sitematrix' => [ 'count' => 1, [ 'site' => [ $site ] ] ] ];
+$special = [ 'sitematrix' => [ 'specials' => [ $site ] ] ];
+$miss = [ 'sitematrix' => [ 'count' => 1, [ 'site' => [ $otherSite ] ] ] ];
+$tokenA = [ 'continue' => '||', 'smcontinue' => '2' ];
+$tokenB = [ 'continue' => '||', 'smcontinue' => '5' ];
+$firstPage = $miss + [ 'continue' => $tokenA ];
+$secondPage = $miss + [ 'continue' => $tokenB ];
+
+matrixProgressScenario( 'matrix first page', [ $ordinary ], $site, [ [] ] );
+matrixProgressScenario( 'matrix special wiki', [ $special ], $site, [ [] ] );
+matrixProgressScenario( 'matrix modern pagination', [ $firstPage, $secondPage, $ordinary ],
+	$site, [ [], $tokenA, $tokenB ] );
+matrixProgressScenario( 'matrix legacy pagination',
+	[ $miss + [ 'query-continue' => [ 'sitematrix' => [ 'smcontinue' => 2 ] ] ], $special ],
+	$site, [ [], [ 'smcontinue' => '2' ] ] );
+matrixProgressScenario( 'matrix transition to legacy cursor does not reuse generic marker',
+	[ $firstPage, $miss + [ 'query-continue' => [ 'sitematrix' => [ 'smcontinue' => 5 ] ] ], $special ],
+	$site, [ [], $tokenA, [ 'smcontinue' => '5' ] ] );
+matrixProgressScenario( 'matrix empty page with cursor',
+	[ [ 'sitematrix' => [], 'continue' => $tokenA ], $ordinary ], $site, [ [], $tokenA ] );
+matrixProgressScenario( 'matrix first-page match stops before another request',
+	[ $ordinary + [ 'continue' => $tokenA ] ], $site, [ [] ] );
+matrixProgressScenario( 'matrix valid final page without target', [ $firstPage, $miss ], false, [ [], $tokenA ] );
+
+matrixProgressScenario( 'matrix repeated cursor', [ $firstPage, $firstPage ], false, [ [], $tokenA ] );
+matrixProgressScenario( 'matrix nonconsecutive cursor cycle',
+	[ $firstPage, $secondPage, $firstPage ], false, [ [], $tokenA, $tokenB ] );
+matrixProgressScenario( 'matrix repeat ignores marker changes',
+	[ $firstPage, $miss + [ 'continue' => [ 'smcontinue' => 2, 'continue' => 'different' ] ] ],
+	false, [ [], $tokenA ] );
+matrixProgressScenario( 'matrix continuation cannot overwrite API parameters',
+	[ $miss + [ 'continue' => $tokenA + [ 'action' => 'edit', 'format' => 'xml', 'smlimit' => '1',
+		'smtype' => 'special', 'unexpected' => 'value' ] ], $ordinary ],
+	$site, [ [], $tokenA ] );
+matrixProgressScenario( 'matrix malformed entries do not hide a later valid site',
+	[ [ 'sitematrix' => [ 'count' => 4, null, [ 'site' => 'bad' ],
+		[ 'site' => [ null, false, [ 'dbname' => [] ], $site ] ] ] ] ],
+	$site, [ [] ] );
+
+foreach ( [
+	[], false, 'bad', [ 'continue' => '||' ], [ 'smcontinue' => null ], [ 'smcontinue' => [] ],
+	[ 'smcontinue' => true ], [ 'smcontinue' => 1.5 ], [ 'smcontinue' => '' ],
+	[ 'smcontinue' => 'next', 'continue' => [] ], [ 'smcontinue' => 'next', 'continue' => null ],
+	[ 'smcontinue' => 'next', 'continue' => '' ],
+] as $index => $invalid ) {
+	matrixProgressScenario( "matrix malformed continuation $index", [ $miss + [ 'continue' => $invalid ] ],
+		false, [ [] ] );
+}
+foreach ( [
+	false, 'not valid JSON', 'null', '42', [ 'error' => [ 'code' => 'badvalue' ] ],
+	[ 'error' => [ 'code' => 'maxlag' ] ] + $ordinary, [ 'error' => [] ] + $ordinary,
+	[ 'sitematrix' => 'bad' ], [ 'query' => [] ], [],
+] as $index => $failure ) {
+	matrixProgressScenario( "matrix failed response $index", [ $failure ], false, [ [] ] );
+}
+matrixProgressScenario( 'matrix failure after valid page', [ $firstPage, false ], false, [ [], $tokenA ] );
+matrixProgressScenario( 'matrix invalid wiki code', [], false, [], [] );
+
+// The shared 10,000-continuation cap also bounds a traversal with unique cursors.
+$matrixReplies = [];
+$matrixTokens = [ [] ];
+for ( $cursor = 1; $cursor <= 10001; $cursor++ ) {
+	$nextToken = [ 'smcontinue' => (string)$cursor ];
+	$matrixReplies[] = $miss + [ 'continue' => $nextToken ];
+	if ( $cursor <= 10000 ) $matrixTokens[] = $nextToken;
+}
+matrixProgressScenario( 'matrix unique-cursor traversal cap', $matrixReplies, false, $matrixTokens );
+unset( $matrixReplies, $matrixTokens );
 
 $query = new ReflectionMethod( DB::class, 'query' );
 $query->setAccessible( true );

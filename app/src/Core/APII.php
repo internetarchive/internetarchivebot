@@ -1411,7 +1411,8 @@ class API {
 	}
 
 	public static function getSiteMatrix( $wikiCode ) {
-		$params = [
+		if ( !is_string( $wikiCode ) || $wikiCode === '' ) return false;
+		$baseParams = [
 			'action' => 'sitematrix',
 			'format' => 'json',
 			'smtype' => 'language|special',
@@ -1420,7 +1421,10 @@ class API {
 			'smsiteprop' => 'url|dbname|code|sitename|lang',
 			'smlimit' => 'max'
 		];
-		do {
+		$params = $baseParams;
+		$resume = [];
+		$seen = [];
+		while ( true ) {
 			$get = http_build_query( $params );
 			if ( IAVERBOSE ) echo "Making query: $get\n";
 			$metricsArray = [
@@ -1437,29 +1441,37 @@ class API {
 			$data = self::makeHTTPRequest( API, $params, false, true, [], [], $metricsArray, 1 );
 			if ( !is_string( $data ) ) return false;
 			$data = json_decode( $data, true );
-			if ( isset( $data['error'] ) && $data['error']['code'] == 'badvalue' ) {
+			if ( !is_array( $data ) || array_key_exists( 'error', $data ) ) {
 				return false;
 			}
-			if ( empty( $data['sitematrix'] ) || !is_array( $data['sitematrix'] ) ) return false;
+			if ( !is_array( $data['sitematrix'] ?? null ) ) return false;
 			$siteMatrix = $data['sitematrix'];
 			foreach ( $siteMatrix as $tid => $siteData ) {
-				if ( is_int( $tid ) ) $sites = $siteData['site'] ?? [];
+				if ( is_int( $tid ) && is_array( $siteData ) ) $sites = $siteData['site'] ?? [];
 				elseif ( $tid === 'specials' ) $sites = $siteData;
 				else continue;
 				if ( !is_array( $sites ) ) continue;
 				foreach ( $sites as $site ) {
-					if ( isset( $site['dbname'] ) && $site['dbname'] == $wikiCode ) return $site;
+					if ( is_array( $site ) && ( $site['dbname'] ?? null ) === $wikiCode ) return $site;
 				}
 			}
 			$continuation = $data['continue'] ?? ( $data['query-continue']['sitematrix'] ?? false );
-			if ( is_array( $continuation ) && isset( $continuation['smcontinue'] ) ) {
-				$params = array_replace( $params, $continuation );
-			} else {
-				$continuation = false;
-			}
-		} while ( $continuation !== false );
+			if ( !is_array( $continuation ) ) return false;
+			$cursor = $continuation['smcontinue'] ?? null;
+			if ( !( is_string( $cursor ) || is_int( $cursor ) ) || (string)$cursor === '' ) return false;
 
-		return false;
+			// Only the site matrix cursor advances the search. Normalize integer cursors
+			// to strings because both are sent identically in the HTTP query.
+			// Ignore unrelated parameters and detect a repeated cursor even if the
+			// generic continuation marker changes.
+			$next = [ 'smcontinue' => (string)$cursor ];
+			if ( !self::advanceContinuation( $resume, $next, $seen ) ) return false;
+			$params = array_replace( $baseParams, $resume );
+			if ( array_key_exists( 'continue', $continuation ) ) {
+				if ( !is_string( $continuation['continue'] ) || $continuation['continue'] === '' ) return false;
+				$params['continue'] = $continuation['continue'];
+			}
+		}
 	}
 
 	/**
