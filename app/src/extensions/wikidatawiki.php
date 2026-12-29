@@ -76,15 +76,6 @@ class wikidatawikiParser extends Parser {
 	 *
 	 */
 	public function analyzePage( &$modifiedLinks = [], $webRequest = false, &$editError = false ) {
-		if ( DEBUG === false || LIMITEDRUN === true ) {
-			DB::setCheckpoint( [
-				                   'checkpoint' => serialize( [
-					                                              'title' => $this->commObject->page,
-					                                              'id'    => $this->commObject->pageid
-				                                              ]
-				                   )
-			                   ] );
-		}
 		$dumpcount = 0;
 		unset( $tmp );
 		echo "Analyzing {$this->commObject->qid} ({$this->commObject->pageid})...\n";
