@@ -194,7 +194,7 @@ while ( true ) {
 		continue;
 	}
 
-	$pagesSQL = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages WHERE `queue_id` = $jobID AND `status` = 'wait';";
+	$pagesSQL = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages WHERE `queue_id` = $jobID AND `status` = 'wait' ORDER BY `entry_id`;";
 	if ( !$pagesRes = $dbObject->queryDB( $pagesSQL ) ) {
 		echo "Unable to access page list.\n";
 		exit( 100 );
@@ -369,6 +369,7 @@ while ( true ) {
 
 	if ( $progressCount == $progressFinal ) {
 		echo "Finished job $jobID\n\n";
+		unset( $runStats['lastpage'] );
 		$updateSQL =
 			"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueue SET `queue_status` = 2, `status_timestamp` = CURRENT_TIMESTAMP, `run_stats` = '" .
 			$dbObject->sanitize( serialize( $runStats ) ) .
