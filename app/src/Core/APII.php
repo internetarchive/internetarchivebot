@@ -1541,6 +1541,12 @@ class API {
 				$limit = 1;
 				continue;
 			}
+			// Stop if the wiki gave no usable answer: a template that is reported as missing loses its citation rule.
+			// Wikis without TemplateData do answer, they reject the action.
+			if ( !isset( $data['pages'] ) &&
+				!in_array( $data['error']['code'] ?? '', [ 'badvalue', 'unknown_action' ] ) ) {
+				throw new UnexpectedValueException( "Invalid MediaWiki templatedata response" );
+			}
 			if ( !empty( $data['pages'] ) ) {
 				foreach ( $data['pages'] as $pageData ) {
 					if ( isset( $pageData['missing'] ) ) self::$cachedTemplateData[$pageData['title']][0] = false;
