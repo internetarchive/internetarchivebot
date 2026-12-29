@@ -21,6 +21,11 @@
 		<exclude name="MediaWiki.Files.ClassMatchesFilename" />
 		<exclude name="MediaWiki.Classes.UnusedUseStatement" />
 		<exclude name="Generic.CodeAnalysis" />
+		<!--
+			Tests declare stand-ins named like the bot's own classes. The rule only
+			compares files that are checked in the same batch, so it fails at random
+		-->
+		<exclude name="Generic.Classes.DuplicateClassName" />
 		<exclude name="Generic.Files.OneObjectStructurePerFile" />
 		<exclude name="Generic.PHP.DiscourageGoto" />
 		<exclude name="Generic.PHP.NoSilencedErrors" />
