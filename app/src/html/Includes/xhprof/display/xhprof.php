@@ -1163,6 +1163,9 @@ function symbol_report( $url_params,
 			}
 			$returnText .= print_td_num( $avg_info1, $format_cbk[$m] );
 			$returnText .= print_td_num( $avg_info2, $format_cbk[$m] );
+			// A function that is missing from one of the runs has no average.  It counts as 0 here.
+			$avg_info1 = (float)$avg_info1;
+			$avg_info2 = (float)$avg_info2;
 			$returnText .= print_td_num( $avg_info2 - $avg_info1, $format_cbk[$m], true );
 			$returnText .= print_td_pct( $avg_info2 - $avg_info1, $avg_info1, true );
 			$returnText .= '</tr>';

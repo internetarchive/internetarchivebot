@@ -156,7 +156,8 @@ function xhprof_parse_parent_child( $parent_child ) {
 		return $ret;
 	}
 
-	return [ null, $ret[0] ];
+	// Callers use the parent as an array key, which must not be null
+	return [ "", $ret[0] ];
 }
 
 /**
@@ -337,7 +338,7 @@ function xhprof_aggregate_runs( $xhprof_runs_impl, $runs,
 	$metrics = [];
 
 	$run_count = count( $runs );
-	$wts_count = count( $wts );
+	$wts_count = isset( $wts ) ? count( $wts ) : 0;
 
 	if( ( $run_count == 0 ) ||
 	    ( ( $wts_count > 0 ) && ( $run_count != $wts_count ) ) ) {
