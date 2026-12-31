@@ -272,18 +272,16 @@ foreach ( glob( IABOTROOT . 'Core/Email/*.php' ) as $file ) {
 }
 
 if ( !empty( $MetricsOptions['driver'] ) &&
-    in_array( 'MetricsDriver', class_implements( $MetricsOptions['driver'] ) ) ) {
+    in_array( 'MetricsDriver', class_implements( $MetricsOptions['driver'] ) ?: [] ) ) {
 	define( 'METRICSDRIVER', $MetricsOptions['driver'] );
 } else define( 'METRICSDRIVER', 'Dummy' );
-if ( !empty( $MetricsOptions['configuration'] ) ) define( 'METRICSCONFIG', serialize( $MetricsOptions['configuration'] )
-);
+define( 'METRICSCONFIG', serialize( $MetricsOptions['configuration'] ?? [] ) );
 
 if ( !empty( $EmailOptions['driver'] ) &&
-    in_array( 'EmailDriver', class_implements( $EmailOptions['driver'] ) ) ) {
+    in_array( 'EmailDriver', class_implements( $EmailOptions['driver'] ) ?: [] ) ) {
 	define( 'EMAILDRIVER', $EmailOptions['driver'] );
 } else define( 'EMAILDRIVER', 'Dummy' );
-if ( isset( $EmailOptions['configuration'] ) ) define( 'EMAILCONFIG', serialize( $EmailOptions['configuration'] )
-);
+define( 'EMAILCONFIG', serialize( $EmailOptions['configuration'] ?? [] ) );
 
 // Check if the wiki is closed
 if ( API::isWikiClosed( WIKIPEDIA ) ) {
