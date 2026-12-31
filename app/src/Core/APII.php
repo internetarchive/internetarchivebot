@@ -3479,7 +3479,7 @@ class API {
 			trim( $from[1], '<> ' )
 		];
 		$success =
-			$mailer->setSender( $from[0], $from[1] )->setRecipient( [ $to ] )->setSubject( $subject )->setBody( $email )
+			$mailer->setSender( $from[0], $from[1] )->setRecipient( $to )->setSubject( $subject )->setBody( $email )
 				->setHeaders( $headers )->send();
 		if ( $success ) {
 			echo "Success!!\n";
