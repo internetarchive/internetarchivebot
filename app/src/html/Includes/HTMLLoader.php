@@ -28,6 +28,12 @@ class HTMLLoader {
 	protected $afterLoadedElements = [];
 	protected $langCode = "";
 
+	// Seconds until missing or untranslated names are asked for again
+	private const NAME_CHECK_PERIOD = 86400;
+
+	// Lists that have such names, with the interface languages they were needed in.  See refreshNames().
+	private static $namesToCheck = [];
+
 	public function __construct( $template, $langCode, $templatePath = false, $i18nPath = false ) {
 		global $accessibleWikis;
 
@@ -307,236 +313,177 @@ class HTMLLoader {
 		return $this->template;
 	}
 
+	/**
+	 * Load the names of all languages into $languages, in the interface's language
+	 */
 	public function loadLanguages() {
-		global $accessibleWikis, $oauthObject, $languages;
+		global $languages;
 
-		$reloadData = false;
 		if ( !is_array( $languages ) ) $languages = [];
+		$englishNames = $this->langCode == "en" ? [] : DB::getConfiguration( "global", "languages", "en" );
 
-		if ( $this->langCode != "en" ) $englishLanguage = DB::getConfiguration( "global", "languages", "en" );
-		else $englishLanguage = [];
-
-		$intList = [];
-
-		$intList[$this->langCode] = "{$this->langCode} - {{#language:{$this->langCode}|{$this->langCode}}}";
-		if ( !isset( $languages[$this->langCode] ) ) $reloadData = true;
-
-		foreach ( $accessibleWikis as $wiki => $data ) {
-			$intList[$data['language']] = "{$data['language']} - {{#language:{$data['language']}|{$this->langCode}}}";
-			if ( !isset( $languages[$data['language']] ) ) $reloadData = true;
-			elseif ( isset( $englishLanguage[$data['language']] ) &&
-			        $englishLanguage[$data['language']] == $languages[$data['language']] ) $reloadData = true;
+		foreach ( self::getLanguageCodes( $this->langCode ) as $code ) {
+			$name = self::validLanguageName( $languages, $code );
+			$englishName = self::validLanguageName( $englishNames, $code );
+			if ( $name === null || $name === $englishName ) self::$namesToCheck['languages'][$this->langCode] = true;
+			$languages[$code] = $name ?? $englishName ?? $code;
 		}
-
-		$dir = __DIR__ . '/../i18n/';
-
-		// Open a directory, and read its contents
-		if ( is_dir( $dir ) ) {
-			if ( $dh = opendir( $dir ) ) {
-				while ( ( $file = readdir( $dh ) ) !== false ) {
-					if ( strpos( $file, ".json" ) === false ) continue;
-					if ( $file == "qqq.json" ) continue;
-					$lang = str_replace( ".json", "", $file );
-					$intList[$lang] = "$lang - {{#language:$lang|{$this->langCode}}}";
-					if ( !isset( $languages[$lang] ) ) $reloadData = true;
-					elseif ( isset( $englishLanguage[$lang] ) && $englishLanguage[$lang] == $languages[$lang] )
-						$reloadData = true;
-				}
-				closedir( $dh );
-			}
-		}
-
-		// Refresh labels whose language-code prefix was changed by wiki language conversion.
-		foreach ( $intList as $language => $junk ) {
-			if ( isset( $languages[$language] ) && strpos( $languages[$language], "$language - " ) !== 0 )
-				$reloadData = true;
-		}
-
-		if ( $reloadData === true ) {
-			asort( $intList );
-
-			$toParse = implode( "\n", $intList );
-			$post = [
-				"action"             => "parse",
-				"format"             => "json",
-				"text"               => $toParse,
-				"prop"               => "text",
-				"disablelimitreport" => 1,
-				"disableeditsection" => 1,
-				"disabletoc"         => 1,
-				"contentformat"      => "text/x-wiki",
-				"contentmodel"       => "wikitext",
-				"uselang"            => $this->langCode
-			];
-
-			$url = API;
-			$ch = curl_init();
-			// curl_setopt( $ch, CURLOPT_COOKIEFILE, COOKIE );
-			// curl_setopt( $ch, CURLOPT_COOKIEJAR, COOKIE );
-			curl_setopt( $ch, CURLOPT_USERAGENT, USERAGENT );
-			curl_setopt( $ch, CURLOPT_MAXCONNECTS, 100 );
-			curl_setopt( $ch, CURLOPT_MAXREDIRS, 10 );
-			curl_setopt( $ch, CURLOPT_ENCODING, 'gzip' );
-			curl_setopt( $ch, CURLOPT_RETURNTRANSFER, 1 );
-			curl_setopt( $ch, CURLOPT_TIMEOUT, 100 );
-			curl_setopt( $ch, CURLOPT_CONNECTTIMEOUT, 10 );
-			curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 0 );
-			curl_setopt( $ch, CURLOPT_SSL_VERIFYPEER, true );
-			curl_setopt( $ch, CURLOPT_SSL_VERIFYHOST, 2 );
-			curl_setopt( $ch, CURLOPT_SAFE_UPLOAD, true );
-			curl_setopt( $ch, CURLOPT_URL, $url );
-			if ( $oauthObject->isLoggedOn() ) curl_setopt( $ch, CURLOPT_HTTPHEADER,
-			                                              [ API::generateOAuthHeader( 'POST', $url ) ]
-			);
-			curl_setopt( $ch, CURLOPT_HTTPGET, 0 );
-			curl_setopt( $ch, CURLOPT_POST, 1 );
-			curl_setopt( $ch, CURLOPT_POSTFIELDS, $post );
-			$data = curl_exec( $ch );
-			curl_close( $ch );
-			$data = json_decode( $data, true );
-			$writeConfiguration = true;
-			if ( isset( $data['parse']['text']['*'] ) && is_string( $data['parse']['text']['*'] ) ) {
-				$data = $data['parse']['text']['*'];
-				preg_match( '/\<p\>(.*?)\<\/p\>/si', $data, $data );
-				if ( isset( $data[1] ) ) {
-					$data = trim( $data[1] );
-					$data = explode( "\n", $data );
-				} else $data = [];
-				$counter = 0;
-				foreach ( $intList as $language => $junk ) {
-					if ( isset( $data[$counter] ) &&
-					    strpos( $data[$counter], "$language - " ) === 0 &&
-					    trim( $data[$counter] ) !== "$language -" ) {
-						$languages[$language] = trim( $data[$counter] );
-						if ( $languages[$language] == "$language - $language" ) $writeConfiguration = false;
-					} else {
-						if ( !isset( $languages[$language] ) ) $languages[$language] = $language;
-						$writeConfiguration = false;
-					}
-					$counter++;
-				}
-			} else {
-				foreach ( $intList as $language => $junk ) {
-					if ( !isset( $languages[$language] ) ) $languages[$language] = $language;
-				}
-				ksort( $languages );
-				$languages = self::escapeExternalLabels( $languages );
-				return false;
-			}
-
-			ksort( $languages );
-
-			if ( $writeConfiguration === true ) DB::setConfiguration( "global", "languages", $this->langCode, $languages
-			);
-		}
-
+		ksort( $languages );
 		$languages = self::escapeExternalLabels( $languages );
 
 		return true;
 	}
 
+	/**
+	 * Load the names of all wikis, in the interface's language
+	 */
 	public function loadWikisi18n() {
-		global $accessibleWikis, $oauthObject;
+		global $accessibleWikis;
 
-		$reloadData = false;
+		$names = DB::getConfiguration( "global", "wiki-languages", $this->langCode );
+		if ( !is_array( $names ) ) $names = [];
+		$englishNames = $this->langCode == "en" ? [] : DB::getConfiguration( "global", "wiki-languages", "en" );
 
-		$wikis = DB::getConfiguration( "global", "wiki-languages", $this->langCode );
-		if ( !is_array( $wikis ) ) $wikis = [];
-		if ( $this->langCode != "en" ) $englishLanguage = DB::getConfiguration( "global", "wiki-languages", "en" );
-		else $englishLanguage = [];
-
-		$intList = [];
-		$intListAPI = [];
 		foreach ( $accessibleWikis as $wiki => $data ) {
-			if ( isset( $data['disabled'] ) ) continue;
-			$intList[$data['i18nsourcename']][$wiki] = "$wiki - {{int:Project-localized-name-$wiki}}";
-			$intListAPI[$data['i18nsourcename']] = $data['i18nsource'];
-			if ( !isset( $wikis[$data['i18nsourcename'] . $wiki . "name"] ) ) $reloadData = true;
-			elseif ( isset( $englishLanguage[$data['i18nsourcename'] . $wiki . "name"] ) &&
-			        $englishLanguage[$data['i18nsourcename'] . $wiki . "name"] ==
-			        $wikis[$data['i18nsourcename'] . $wiki . "name"] ) $reloadData = true;
-		}
-
-		if ( $reloadData === true ) {
-			$writeConfiguration = true;
-			foreach ( $intListAPI as $name => $url ) {
-				$toParse = implode( "\n", $intList[$name] );
-				$post = [
-					"action"             => "parse",
-					"format"             => "json",
-					"text"               => $toParse,
-					"prop"               => "text",
-					"disablelimitreport" => 1,
-					"disableeditsection" => 1,
-					"disabletoc"         => 1,
-					"contentformat"      => "text/x-wiki",
-					"contentmodel"       => "wikitext",
-					"uselang"            => $this->langCode
-				];
-
-				$ch = curl_init();
-				// curl_setopt( $ch, CURLOPT_COOKIEFILE, COOKIE );
-				// curl_setopt( $ch, CURLOPT_COOKIEJAR, COOKIE );
-				curl_setopt( $ch, CURLOPT_USERAGENT, USERAGENT );
-				curl_setopt( $ch, CURLOPT_MAXCONNECTS, 100 );
-				curl_setopt( $ch, CURLOPT_MAXREDIRS, 10 );
-				curl_setopt( $ch, CURLOPT_ENCODING, 'gzip' );
-				curl_setopt( $ch, CURLOPT_RETURNTRANSFER, 1 );
-				curl_setopt( $ch, CURLOPT_TIMEOUT, 100 );
-				curl_setopt( $ch, CURLOPT_CONNECTTIMEOUT, 10 );
-				curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 0 );
-				curl_setopt( $ch, CURLOPT_SSL_VERIFYPEER, true );
-				curl_setopt( $ch, CURLOPT_SSL_VERIFYHOST, 2 );
-				curl_setopt( $ch, CURLOPT_SAFE_UPLOAD, true );
-				curl_setopt( $ch, CURLOPT_URL, $url );
-				curl_setopt( $ch, CURLOPT_HTTPGET, 0 );
-				curl_setopt( $ch, CURLOPT_POST, 1 );
-				curl_setopt( $ch, CURLOPT_POSTFIELDS, $post );
-				$data = curl_exec( $ch );
-				curl_close( $ch );
-				$data = json_decode( $data, true );
-				if ( isset( $data['parse']['text']['*'] ) && is_string( $data['parse']['text']['*'] ) ) {
-					$data = $data['parse']['text']['*'];
-					preg_match( '/\<p\>(.*?)\<\/p\>/si', $data, $data );
-					if ( isset( $data[1] ) ) {
-						$data = trim( $data[1] );
-						$data = explode( "\n", $data );
-					} else $data = [];
-					$counter = 0;
-					foreach ( $intList[$name] as $wiki => $stuff ) {
-						if ( isset( $data[$counter] ) &&
-						    strpos( $data[$counter], "$wiki - " ) === 0 &&
-						    trim( $data[$counter] ) !== "$wiki -" ) {
-							$wikis[$name . $wiki . 'name'] = trim( $data[$counter] );
-							if ( $wikis[$name . $wiki . 'name'] == "$wiki - ⧼Project-localized-name-{$wiki}⧽" )
-								$wikis[$name . $wiki . 'name'] = $wiki;
-						} else {
-							if ( !isset( $wikis[$name . $wiki . 'name'] ) ) $wikis[$name . $wiki . 'name'] = $wiki;
-							$writeConfiguration = false;
-						}
-						$counter++;
-					}
-				} else {
-					foreach ( $intList[$name] as $wiki => $stuff ) {
-						if ( !isset( $wikis[$name . $wiki . 'name'] ) ) $wikis[$name . $wiki . 'name'] = $wiki;
-					}
-					$writeConfiguration = false;
-				}
+			$key = $data['i18nsourcename'] . $wiki . 'name';
+			$name = $names[$key] ?? null;
+			$englishName = $englishNames[$key] ?? null;
+			if ( !isset( $data['disabled'] ) && ( $name === null || $name === $englishName ) ) {
+				self::$namesToCheck['wiki-languages'][$this->langCode] = true;
 			}
-
-			if ( $writeConfiguration === true ) {
-				DB::setConfiguration( "global", "wiki-languages", $this->langCode, $wikis );
-			}
-		}
-		foreach ( $accessibleWikis as $wiki => $data ) {
-			if ( !isset( $wikis[$data['i18nsourcename'] . $wiki . 'name'] ) )
-				$wikis[$data['i18nsourcename'] . $wiki . 'name'] = $wiki;
+			$names[$key] = $name ?? $englishName ?? $wiki;
 		}
 
-		if ( is_array( $wikis ) && is_array( $this->i18n ) ) {
-			$this->i18n = self::escapeExternalLabels( $wikis ) + $this->i18n;
-		}
+		if ( is_array( $this->i18n ) ) $this->i18n = self::escapeExternalLabels( $names ) + $this->i18n;
 
 		return true;
+	}
+
+	/**
+	 * Ask the wikis for names that are missing or not translated yet.  Call this at the very end of a page view.
+	 *
+	 * The visitor has the whole page by then, so nobody waits for the wikis, no matter how slow they are.  Each list is
+	 * checked at most once a day per language.  Names without a usable answer stay as they are until the next check.
+	 */
+	public static function refreshNames() {
+		if ( !self::$namesToCheck ) return;
+		// Save the session before the page is complete, or the visitor's next click could still find the old one.
+		session_write_close();
+		if ( function_exists( 'fastcgi_finish_request' ) ) fastcgi_finish_request();
+
+		foreach ( self::$namesToCheck as $list => $langCodes ) {
+			foreach ( array_keys( $langCodes ) as $langCode ) {
+				$lastCheck = DB::getConfiguration( "global", "$list-lastcheck", $langCode );
+				if ( is_int( $lastCheck ) && time() - $lastCheck < self::NAME_CHECK_PERIOD ) continue;
+				// Save the time before asking, so page views in the meantime don't ask as well.
+				DB::setConfiguration( "global", "$list-lastcheck", $langCode, time() );
+
+				$oldNames = DB::getConfiguration( "global", $list, $langCode );
+				if ( !is_array( $oldNames ) ) $oldNames = [];
+				if ( $list == 'languages' ) $names = self::fetchLanguageNames( $langCode );
+				else $names = self::fetchWikiNames( $langCode );
+				$names += $oldNames;
+				ksort( $names );
+				if ( $names != $oldNames ) DB::setConfiguration( "global", $list, $langCode, $names );
+			}
+		}
+		self::$namesToCheck = [];
+	}
+
+	private static function getLanguageCodes( $langCode ) {
+		global $accessibleWikis;
+
+		$codes = [ $langCode => true ];
+		foreach ( $accessibleWikis as $data ) $codes[$data['language']] = true;
+		foreach ( glob( __DIR__ . '/../i18n/*.json' ) as $file ) {
+			if ( basename( $file ) != "qqq.json" ) $codes[basename( $file, '.json' )] = true;
+		}
+
+		return array_keys( $codes );
+	}
+
+	// Wikis with language conversion can change the code in front of a name, so a name without it isn't usable.
+	private static function validLanguageName( $names, $code ) {
+		return isset( $names[$code] ) && strpos( $names[$code], "$code - " ) === 0 ? $names[$code] : null;
+	}
+
+	private static function fetchLanguageNames( $langCode ) {
+		global $accessibleWikis;
+
+		$wikitext = [];
+		foreach ( self::getLanguageCodes( $langCode ) as $code ) {
+			$wikitext[$code] = "$code - {{#language:$code|$langCode}}";
+		}
+
+		return self::fetchNames( $accessibleWikis[WIKIPEDIA]['i18nsource'], $wikitext, $langCode );
+	}
+
+	private static function fetchWikiNames( $langCode ) {
+		global $accessibleWikis;
+
+		$sources = $wikitext = $names = [];
+		foreach ( $accessibleWikis as $wiki => $data ) {
+			if ( isset( $data['disabled'] ) ) continue;
+			$sources[$data['i18nsourcename']] = $data['i18nsource'];
+			$wikitext[$data['i18nsourcename']][$wiki] = "$wiki - {{int:Project-localized-name-$wiki}}";
+		}
+		foreach ( $sources as $source => $url ) {
+			foreach ( self::fetchNames( $url, $wikitext[$source], $langCode ) as $wiki => $name ) {
+				// This is what a wiki shows for a message it doesn't have.
+				if ( $name == "$wiki - ⧼Project-localized-name-{$wiki}⧽" ) $name = $wiki;
+				$names[$source . $wiki . 'name'] = $name;
+			}
+		}
+
+		return $names;
+	}
+
+	/**
+	 * Let a wiki translate a list of names
+	 *
+	 * @param string $url The wiki's API
+	 * @param string[] $wikitext One line for each name, by ID.  Every line has to start with the ID and " - ".
+	 * @param string $langCode Language to translate the names to
+	 *
+	 * @return string[] The translated lines by ID, without the ones that didn't get a usable answer
+	 */
+	private static function fetchNames( $url, $wikitext, $langCode ) {
+		$answer = json_decode( (string)static::postToWiki( $url, [
+			"action"             => "parse",
+			"format"             => "json",
+			"text"               => implode( "\n", $wikitext ),
+			"prop"               => "text",
+			"disablelimitreport" => 1,
+			"disableeditsection" => 1,
+			"disabletoc"         => 1,
+			"contentformat"      => "text/x-wiki",
+			"contentmodel"       => "wikitext",
+			"uselang"            => $langCode
+		] ), true );
+		$html = $answer['parse']['text']['*'] ?? null;
+		if ( !is_string( $html ) || !preg_match( '/<p>(.*?)<\/p>/si', $html, $match ) ) return [];
+
+		$names = [];
+		foreach ( explode( "\n", $match[1] ) as $line ) {
+			$parts = explode( " - ", trim( $line ), 2 );
+			if ( isset( $parts[1] ) && isset( $wikitext[$parts[0]] ) ) $names[$parts[0]] = trim( $line );
+		}
+
+		return $names;
+	}
+
+	protected static function postToWiki( $url, $post ) {
+		$ch = curl_init();
+		curl_setopt( $ch, CURLOPT_USERAGENT, USERAGENT );
+		curl_setopt( $ch, CURLOPT_ENCODING, 'gzip' );
+		curl_setopt( $ch, CURLOPT_RETURNTRANSFER, 1 );
+		curl_setopt( $ch, CURLOPT_TIMEOUT, 30 );
+		curl_setopt( $ch, CURLOPT_CONNECTTIMEOUT, 10 );
+		curl_setopt( $ch, CURLOPT_URL, $url );
+		curl_setopt( $ch, CURLOPT_POSTFIELDS, $post );
+		$data = curl_exec( $ch );
+		curl_close( $ch );
+
+		return $data;
 	}
 }
