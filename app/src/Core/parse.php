@@ -414,14 +414,14 @@ class Parser {
 							}
 						} elseif ( $i == 2 ) {
 							// Do actual work.  Sources that weren't looked up fall back to the archive they already have.
-							$temp = false;
+							// A lookup without a usable answer is null.  That doesn't mean there's no archive, so the
+							// source is left alone.
+							$fetchID = $reference === false ? $tid : "$tid:$id";
+							$temp = isset( $toFetch[$fetchID] ) ? ( $fetchResponse[$fetchID] ?? null ) : false;
 							if ( $this->commObject->config['tag_only'] == 0 &&
-							    ( ( ( ( $reference === false && ( $temp = $fetchResponse[$tid] ?? false ) !== false ) ||
-							          ( $reference === true && ( $temp = $fetchResponse["$tid:$id"] ?? false ) !== false ) ) &&
-							        !is_null( $temp ) ) || ( $temp === false && !empty( $link['archive_url'] ) &&
-							                                 API::isArchive( $link['archive_url'], $temp
-							                                 ) &&
-							                                 !isset( $temp['invalid_archive'] ) ) )
+							    ( ( $temp !== false && !is_null( $temp ) ) ||
+							      ( $temp === false && !empty( $link['archive_url'] ) &&
+							        API::isArchive( $link['archive_url'], $temp ) && !isset( $temp['invalid_archive'] ) ) )
 							) {
 								if ( $reference !== false || $link['link_type'] != "stray" ||
 								    $link['archive_type'] != "invalid" ||
