@@ -1261,7 +1261,8 @@ class Parser {
 						if ( $text ===
 						    false ) {
 							if ( IAVERBOSE ) echo "Reloading DB values for object {$lastLink['tid']}\n";
-							$this->commObject->db->retrieveDBValues( $returnArray[$lastLink['tid']][$parsed['type']],
+							// The two links can be of different types, and then there is nothing to pass on here.
+							$this->commObject->db->retrieveDBValues( $returnArray[$lastLink['tid']][$parsed['type']] ?? [ 'url' => "" ],
 							                                         $lastLink['tid']
 							);
 						}
@@ -1873,7 +1874,7 @@ class Parser {
 								$tLngth2 = strlen( $junk[0][0] );
 								$skipAhead[$tOffset] = $tOffset2 + $tLngth2;
 							}
-							$tOffset = max( $tOffset, $tOffset2 ) + 1;
+							$tOffset = max( $tOffset, $tOffset2 ?? 0 ) + 1;
 						}
 					}
 					unset( $tOffset2, $tLngth2 );
@@ -2646,7 +2647,7 @@ class Parser {
 			}
 		}
 
-		if ( $returnArray['has_archive'] === true && strpos( $returnArray['archive_url'], "{{" ) !== false ) {
+		if ( $returnArray['has_archive'] === true && strpos( $returnArray['archive_url'] ?? "", "{{" ) !== false ) {
 			preg_match( '/\{\{[\s\S\n]*\|?([\n\s\S]*?(\{\{[\s\S\n]*?\}\}[\s\S\n]*?)*?)\}\}/ui',
 			            $returnArray['archive_url'],
 			            $params
