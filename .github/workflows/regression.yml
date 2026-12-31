@@ -62,3 +62,25 @@ jobs:
           # Fail rather than silently skip the availability database regression test.
           test -S "$IABOT_TEST_MYSQL_SOCKET"
           python3 tools/lint/run-php-tests.py
+
+  dates:
+    name: Dates in every language (Debian 13)
+    # Has the C library and the languages that the expected dates were recorded with.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: debian:trixie
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      # The package locales has the other names of locales, such as no_NO.
+      - name: Install PHP and all languages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git locales locales-all php-cli php-mbstring
+
+      - uses: actions/checkout@v7
+
+      - name: Write and read dates
+        env:
+          IABOT_TEST_LOCALES: 1
+        run: php -d error_reporting=-1 -d display_errors=1 tests/locale-dates.php

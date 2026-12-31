@@ -23,6 +23,15 @@ is terminated along with its process group. Change the limit locally
 with `--timeout SECONDS`. The runner continues after failures and returns
 a nonzero exit status if any test fails, times out, or if there are no tests.
 
+`locale-dates.php` checks how the bot writes and reads dates in every
+language. It brings the names of months and days along. On a machine that
+has all locales installed (Debian: `locales-all`), it can use the machine's
+own names instead, which is what the bot does:
+
+```sh
+IABOT_TEST_LOCALES=1 php tests/locale-dates.php
+```
+
 The runner targets Linux and other POSIX systems, including macOS.
 Run its own tests with:
 

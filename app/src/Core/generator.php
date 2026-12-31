@@ -123,6 +123,8 @@ class DataGenerator {
 	public static function strftime( $format, $time = false, $botLanguage = true, $convertValue = false ) {
 		global $locales;
 		if ( $time === false ) $time = time();
+		// The settings of a wiki can lack a default format.
+		$format = (string)$format;
 
 		$output = "";
 
@@ -133,33 +135,33 @@ class DataGenerator {
 
 			switch ( $convertValue ) {
 				case "C":
-					$convertValue = ceil( strftime( "%Y", $time ) / 100 );
+					$convertValue = ceil( LocaleDate::strftime( "%Y", $time ) / 100 );
 					break;
 				case "D":
-					$convertValue = strftime( "%m/%d/%y", $time );
+					$convertValue = LocaleDate::strftime( "%m/%d/%y", $time );
 					break;
 				case "F":
-					$convertValue = strftime( "%m/%d/%y", $time );
+					$convertValue = LocaleDate::strftime( "%m/%d/%y", $time );
 					break;
 				case "G":
-					$convertValue = date( "o", $time );
+					$convertValue = LocaleDate::strftime( "%G", $time );
 					break;
 				case "P":
-					$convertValue = strtolower( strftime( "%p", $time ) );
+					$convertValue = strtolower( LocaleDate::strftime( "%p", $time ) );
 					break;
 				case "R":
-					$convertValue = strftime( "%H:%M", $time );
+					$convertValue = LocaleDate::strftime( "%H:%M", $time );
 					break;
 				case "T":
-					$convertValue = strftime( "%H:%M:%S", $time );
+					$convertValue = LocaleDate::strftime( "%H:%M:%S", $time );
 					break;
 				case "V":
-					$convertValue = date( "W", $time );
+					$convertValue = LocaleDate::strftime( "%V", $time );
 					break;
 				case "e":
 				case "-e":
 					if ( strlen( $convertValue ) == 2 ) $noPad = true;
-					$convertValue = strftime( "%d", $time );
+					$convertValue = LocaleDate::strftime( "%d", $time );
 					if ( (int)$convertValue < 10 ) {
 						$convertValue = " " . (int)$convertValue;
 					}
@@ -168,15 +170,15 @@ class DataGenerator {
 					}
 					break;
 				case "g":
-					$convertValue = substr( date( "o", $time ), 2 );
+					$convertValue = LocaleDate::strftime( "%g", $time );
 					break;
 				case "h":
-					$convertValue = strftime( "%b", $time );
+					$convertValue = LocaleDate::strftime( "%b", $time );
 					break;
 				case "k":
 				case "-k":
 					if ( strlen( $convertValue ) == 2 ) $noPad = true;
-					$convertValue = strftime( "%H", $time );
+					$convertValue = LocaleDate::strftime( "%H", $time );
 					if ( (int)$convertValue < 10 ) {
 						$convertValue = " " . (int)$convertValue;
 					}
@@ -187,7 +189,7 @@ class DataGenerator {
 				case "l":
 				case "-l":
 					if ( strlen( $convertValue ) == 2 ) $noPad = true;
-					$convertValue = strftime( "%I", $time );
+					$convertValue = LocaleDate::strftime( "%I", $time );
 					if ( (int)$convertValue < 10 ) {
 						$convertValue = " " . (int)$convertValue;
 					}
@@ -198,7 +200,7 @@ class DataGenerator {
 				case "m":
 				case "-m":
 					if ( strlen( $convertValue ) == 2 ) $noPad = true;
-					$convertValue = strftime( "%m", $time );
+					$convertValue = LocaleDate::strftime( "%m", $time );
 					if ( $noPad === true ) {
 						$convertValue = (string)(int)$convertValue;
 					}
@@ -207,7 +209,7 @@ class DataGenerator {
 					$convertValue = "\n";
 					break;
 				case "r":
-					$convertValue = strftime( "%I:%M:%S %p", $time );
+					$convertValue = LocaleDate::strftime( "%I:%M:%S %p", $time );
 					break;
 				case "s":
 					$convertValue = $time;
@@ -216,7 +218,7 @@ class DataGenerator {
 					$convertValue = "\t";
 					break;
 				case "u":
-					$convertValue = date( "N", $time );
+					$convertValue = LocaleDate::strftime( "%u", $time );
 					break;
 				default:
 					return false;
@@ -241,7 +243,7 @@ class DataGenerator {
 			if ( preg_match( '/\%(\-?[CDFGPRTVeghklnrstiu])/u', $format, $match ) ) {
 				$output = self::strftime( $format, $time, $botLanguage, $match[1] );
 			} else {
-				$output = strftime( $format, $time );
+				$output = LocaleDate::strftime( $format, $time );
 			}
 		}
 		if ( $botLanguage === true ) {
@@ -1216,7 +1218,7 @@ class DataGenerator {
 	public static function strptime( $date, $format, $botLanguage = true ) {
 		global $locales;
 
-		$format = str_replace( "%-", "%", $format );
+		$format = str_replace( "%-", "%", (string)$format );
 
 		if ( $botLanguage === true ) {
 			if ( !isset( $locales[BOTLANGUAGE] ) && method_exists( "IABotLocalization", "localize_" . BOTLANGUAGE ) ) {
@@ -1236,7 +1238,7 @@ class DataGenerator {
 			}
 		}
 
-		return strptime( $date, $format );
+		return LocaleDate::strptime( $date, $format );
 	}
 
 	/**
