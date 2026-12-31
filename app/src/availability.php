@@ -98,7 +98,7 @@ while ( true ) {
 		continue;
 	}
 
-	$previousRequests[microtime( true ) * 1000000] = 0;
+	$previousRequests[(int)( microtime( true ) * 1000000 )] = 0;
 	$results = API::CDXQuery( $getURLs, true, true );
 
 	if ( !empty( $results['results'] ) ) {

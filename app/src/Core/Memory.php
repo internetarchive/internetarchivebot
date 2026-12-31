@@ -191,7 +191,7 @@ class Memory {
 			@fclose( $this->resourceHandle );
 		}
 		if ( IAVERBOSE ) echo "Deleting '{$this->filePath}\n";
-		if ( file_exists( $this->filePath ) ) unlink( $this->filePath );
+		if ( $this->filePath && file_exists( $this->filePath ) ) unlink( $this->filePath );
 		if ( IAVERBOSE ) echo "Purging memory\n";
 		unset( $this->fileContents );
 	}
@@ -256,9 +256,9 @@ class Memory {
 				}
 			}
 
-			if ( !$noCache ) $this->fileContents = unserialize( $this->fileContents );
+			if ( !$noCache ) $this->fileContents = unserialize( (string)$this->fileContents );
 			else {
-				$tmp = unserialize( $this->fileContents );
+				$tmp = unserialize( (string)$this->fileContents );
 				$this->fileContents = null;
 
 				return $tmp;

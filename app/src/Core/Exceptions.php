@@ -2,7 +2,7 @@
 
 class SPNException extends Exception {
 
-	public function __construct( $message, $code, Throwable $previous = null ) {
+	public function __construct( $message, $code, ?Throwable $previous = null ) {
 		parent::__construct( $message, $code, $previous );
 	}
 
@@ -13,7 +13,7 @@ class SPNException extends Exception {
 
 class AvailabilityException extends Exception {
 
-	public function __construct( $message, $code, Throwable $previous = null ) {
+	public function __construct( $message, $code, ?Throwable $previous = null ) {
 		parent::__construct( $message, $code, $previous );
 	}
 

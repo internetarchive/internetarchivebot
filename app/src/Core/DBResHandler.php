@@ -1,7 +1,7 @@
 <?php
 
 class DBResHandler {
-	private $resObjects;
+	private $resObjects = [];
 
 	public function addResultObject( mysqli_result $res ) {
 		$this->resObjects[] = $res;
@@ -17,6 +17,7 @@ class DBResHandler {
 	}
 
 	public function fetch_assoc() {
+		$return = null;
 		foreach ( $this->resObjects as $res ) {
 			if ( ( $return = mysqli_fetch_assoc( $res ) ) !== false && !is_null( $return ) ) {
 				return $return;
