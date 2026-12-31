@@ -15,6 +15,8 @@ if ( file_exists( IABOTROOT . 'deadlink.config.local.inc.php' ) ) {
 	require_once IABOTROOT . 'deadlink.config.local.inc.php';
 }
 
+// The code checks what the database functions return.  PHP would throw exceptions instead since version 8.1.
+mysqli_report( MYSQLI_REPORT_OFF );
 require_once IABOTROOT . 'Core/DB.php';
 
 if ( substr( php_uname(), 0, 7 ) == "Windows" ) {
@@ -27,6 +29,8 @@ $callingFile = $callingFile[count( $callingFile ) - 1];
 @define( 'USER', $user );
 @define( 'PASS', $pass );
 @define( 'DB', $db );
+@define( 'SECONDARYDB', !empty( $secondaryDB ) ? $secondaryDB : $db );
+@define( 'IABOTDBSSL', $ssl );
 
 @define( 'TESTMODE', $testMode );
 if ( !defined( 'IAVERBOSE' ) ) {

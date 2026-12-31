@@ -37,6 +37,8 @@ if ( file_exists( IABOTROOT . 'deadlink.config.local.inc.php' ) ) {
 	require_once IABOTROOT . 'deadlink.config.local.inc.php';
 }
 if ( !defined( 'TESTMODE' ) ) define( 'TESTMODE', false );
+// The code checks what the database functions return.  PHP would throw exceptions instead since version 8.1.
+mysqli_report( MYSQLI_REPORT_OFF );
 require_once 'Core/DB.php';
 @define( 'HOST', $host );
 @define( 'PORT', $port );
