@@ -3621,6 +3621,58 @@ class API {
 	}
 
 	/**
+	 * Wait until our requests complete or the shared availability queue stops progressing.
+	 * The optional clock (monotonic seconds) and sleep callback make polling testable.
+	 */
+	private static function waitForAvailability( $ids, $clock = null, $pause = null ) {
+		if ( !$ids ) return [];
+		$clock = $clock ?? static function () {
+			return hrtime( true ) / 1000000000;
+		};
+		$pause = $pause ?? static function () {
+			sleep( 2 );
+		};
+		$remaining = array_fill_keys( $ids, true );
+		$completed = [];
+		$lastProgress = $clock();
+		$lastCount = DB::getAvailabilityCompletionCount();
+
+		while ( $remaining ) {
+			// Collect finished rows now so long-running batches do not lose old responses.
+			$rows = DB::collectCompletedAvailabilityRequests( array_keys( $remaining ) );
+			$progress = false;
+			if ( $rows !== false ) {
+				foreach ( $rows as $id => $row ) {
+					if ( !isset( $remaining[$id] ) || empty( $row['request_status'] ) ) continue;
+					$completed[$id] = $row;
+					unset( $remaining[$id] );
+					$progress = true;
+				}
+			}
+			if ( !$remaining ) break;
+
+			// The persistent counter includes other clients' completions, even if their rows
+			// have already been deleted. Compare decimal strings to avoid BIGINT overflow.
+			$count = DB::getAvailabilityCompletionCount();
+			if ( $count !== null ) {
+				if ( $lastCount !== null &&
+				     ( strlen( $count ) > strlen( $lastCount ) ||
+				       ( strlen( $count ) === strlen( $lastCount ) && strcmp( $count, $lastCount ) > 0 ) ) ) {
+					$progress = true;
+				}
+				$lastCount = $count;
+			}
+			$now = $clock();
+			if ( $progress ) $lastProgress = $now;
+			// The worker can retry connection timeouts for up to 28 minutes.
+			if ( $now - $lastProgress >= 30 * 60 ) break;
+			$pause();
+		}
+
+		return $completed;
+	}
+
+	/**
 	 * Run a query on the wayback API version 2
 	 *
 	 * @param array $post a bunch of post parameters for each URL
@@ -3642,12 +3694,21 @@ class API {
 		if ( !$isMaster ) {
 			$queuedRequests = [];
 			foreach ( $post as $tid => $payload ) {
-				$queuedRequests[$tid] = DB::addAvailabilityRequest( $payload );
+				$requestID = DB::addAvailabilityRequest( $payload );
+				if ( !$requestID ) {
+					$returnArray['results'][$tid] = null;
+					$returnArray['runtime_errors'][$tid] = 'Availability request was not queued';
+					continue;
+				}
+				$queuedRequests[$tid] = $requestID;
 			}
-			while ( ( $result = DB::getAvailabilityRequestIDs( $queuedRequests, true, true ) ) === false ) {
-				sleep( 2 );
-			}
+			$result = self::waitForAvailability( $queuedRequests );
 			foreach ( $queuedRequests as $tid => $requestID ) {
+				if ( empty( $result[$requestID]['request_status'] ) ) {
+					$returnArray['results'][$tid] = null;
+					$returnArray['runtime_errors'][$tid] = 'Availability request did not complete before the inactivity limit';
+					continue;
+				}
 				// Failed requests have no response data, so key by our own tag rather than the stored one.
 				$data = isset( $result[$requestID]['response_data'] ) ?
 					unserialize( $result[$requestID]['response_data'], [ 'allowed_classes' => false ] ) : false;
