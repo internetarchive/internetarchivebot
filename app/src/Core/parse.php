@@ -255,6 +255,8 @@ class Parser {
 
 		$links = $this->getExternalLinks( $referencesOnly, false, $webRequest );
 		if ( $links === false && $webRequest === true ) return false;
+		// A page that can't be parsed has no links to work on.
+		if ( $links === false ) $links = [ 'count' => null ];
 		if ( isset( $lastRevTexts ) ) {
 			foreach ( $lastRevTexts as $id => $lastRevText ) {
 				$lastRevLinks[$id] =
@@ -520,7 +522,7 @@ class Parser {
 								$wikiLanguage = str_replace( "wiki", "", WIKIPEDIA );
 								$this->dbObject->createUser( $userDataAPI['centralids']['CentralAuth'], WIKIPEDIA,
 								                             $userDataAPI['name'], 0, $wikiLanguage, serialize( [
-									                                                                                'registration_epoch' => strtotime( $userDataAPI['registration']
+									                                                                                'registration_epoch' => strtotime( (string)$userDataAPI['registration']
 									                                                                                ),
 									                                                                                'editcount'          => $userDataAPI['editcount'],
 									                                                                                'wikirights'         => $userDataAPI['rights'],
@@ -787,7 +789,7 @@ class Parser {
 			foreach ( $archiveProblems as $id => $problem ) {
 				$magicwords = [];
 				$magicwords['problem'] = $problem;
-				$magicwords['error'] = $errors[$id];
+				$magicwords['error'] = $errors[$id] ?? "";
 				$out .= "* " . $this->commObject->getConfigText( "plerror", $magicwords ) . "\n";
 			}
 			$body = $this->commObject->getConfigText( "talk_error_message", [ 'problematiclinks' => $out ] ) . "~~~~";
@@ -1162,7 +1164,7 @@ class Parser {
 				);
 				$regex = DataGenerator::fetchTemplateRegex( $tArray, true );
 				if ( count( $parsed['contains'] ) == 1 && !isset( $returnArray[$tid]['reference'][0]['ignore'] ) &&
-				    empty( trim( preg_replace( $regex, "",
+				    empty( trim( (string)preg_replace( $regex, "",
 				                               str_replace( $parsed['contains'][0]['link_string'], "",
 				                                            $parsed['link_string']
 				                               )
@@ -2561,7 +2563,7 @@ class Parser {
 			return [ 'ignore' => true ];
 		}
 		// Translation closing tags delimit the URL but remain part of the source markup.
-		$urlText = preg_replace( '/<\/(?:tvar\s*)?>/ui', " ", $linkString );
+		$urlText = (string)preg_replace( '/<\/(?:tvar\s*)?>/ui', " ", $linkString );
 		if ( !large_preg_match( DataGenerator::fetchTemplateRegex( $this->commObject->config['citation_tags'], false ),
 		                       $linkString,
 		                       $params
@@ -2715,7 +2717,7 @@ class Parser {
 			unset( $returnArray['original_url'] );
 		}
 
-		if ( empty( strtolower( parse_url( $this->deadCheck->sanitizeURL( $returnArray['url'] ), PHP_URL_SCHEME ) ) ) ) {
+		if ( empty( parse_url( $this->deadCheck->sanitizeURL( $returnArray['url'] ), PHP_URL_SCHEME ) ) ) {
 			$returnArray['malformed_url'] = true;
 		}
 
@@ -2752,36 +2754,37 @@ class Parser {
 	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
 	 */
 	protected function filterText( $text, $trim = false ) {
-		$text = preg_replace( '/\<\!\-\-(?:.|\n)*?\-\-\>/ui', "", $text );
+		// PHP gives up on very long passages and returns null, which counts as no text.
+		$text = (string)preg_replace( '/\<\!\-\-(?:.|\n)*?\-\-\>/ui', "", $text );
 		if ( preg_match( '/\<\s*source[^\/]*?\>/ui', $text, $match, PREG_OFFSET_CAPTURE ) &&
 		    preg_match( '/\<\/source\s*\>/ui', $text, $match, PREG_OFFSET_CAPTURE, $match[0][1] ) ) {
 			$text =
-				preg_replace( '/\<\s*source[^\/]*?\>(?:.|\n)*?\<\/source\s*\>/ui', "", $text );
+				(string)preg_replace( '/\<\s*source[^\/]*?\>(?:.|\n)*?\<\/source\s*\>/ui', "", $text );
 		}
 		if ( preg_match( '/\<\s*syntaxhighlight[^\/]*?\>/ui', $text, $match, PREG_OFFSET_CAPTURE ) &&
 		    preg_match( '/\<\/syntaxhighlight\s*\>/ui', $text, $match, PREG_OFFSET_CAPTURE, $match[0][1] )
 		) {
-			$text = preg_replace( '/\<\s*syntaxhighlight[^\/]*?\>(?:.|\n)*?\<\/syntaxhighlight\s*\>/ui', "", $text );
+			$text = (string)preg_replace( '/\<\s*syntaxhighlight[^\/]*?\>(?:.|\n)*?\<\/syntaxhighlight\s*\>/ui', "", $text );
 		}
 		if ( preg_match( '/\<\s*code[^\/]*?\>/ui', $text, $match, PREG_OFFSET_CAPTURE ) &&
 		    preg_match( '/\<\/code\s*\>/ui', $text, $match, PREG_OFFSET_CAPTURE, $match[0][1] ) ) {
 			$text =
-				preg_replace( '/\<\s*code[^\/]*?\>(?:.|\n)*?\<\/code\s*\>/ui', "", $text );
+				(string)preg_replace( '/\<\s*code[^\/]*?\>(?:.|\n)*?\<\/code\s*\>/ui', "", $text );
 		}
 		if ( preg_match( '/\<\s*nowiki[^\/]*?\>/ui', $text, $match, PREG_OFFSET_CAPTURE ) &&
 		    preg_match( '/\<\/nowiki\s*\>/ui', $text, $match, PREG_OFFSET_CAPTURE, $match[0][1] ) ) {
 			$text =
-				preg_replace( '/\<\s*nowiki[^\/]*?\>(?:.|\n)*?\<\/nowiki\s*\>/ui', "", $text );
+				(string)preg_replace( '/\<\s*nowiki[^\/]*?\>(?:.|\n)*?\<\/nowiki\s*\>/ui', "", $text );
 		}
 		if ( preg_match( '/\<\s*pre[^\/]*?\>/ui', $text, $match, PREG_OFFSET_CAPTURE ) &&
 		    preg_match( '/\<\/pre\s*\>/ui', $text, $match, PREG_OFFSET_CAPTURE, $match[0][1] ) ) {
 			$text =
-				preg_replace( '/\<\s*pre[^\/]*?\>(?:.|\n)*?\<\/pre\s*\>/ui', "", $text );
+				(string)preg_replace( '/\<\s*pre[^\/]*?\>(?:.|\n)*?\<\/pre\s*\>/ui', "", $text );
 		}
 		if ( preg_match( '/\<\s*ourworldindatamirror[^\/]*?\>/ui', $text, $match, PREG_OFFSET_CAPTURE ) &&
 		    preg_match( '/\<\/ourworldindatamirror\s*\>/ui', $text, $match, PREG_OFFSET_CAPTURE, $match[0][1] ) ) {
 			$text =
-				preg_replace( '/\<\s*ourworldindatamirror[^\/]*?\>(?:.|\n)*?\<\/ourworldindatamirror\s*\>/ui', "", $text
+				(string)preg_replace( '/\<\s*ourworldindatamirror[^\/]*?\>(?:.|\n)*?\<\/ourworldindatamirror\s*\>/ui', "", $text
 				);
 		}
 
@@ -2858,7 +2861,7 @@ class Parser {
 			$returnArray['title'] = html_entity_decode( trim( $match[1] ), ENT_QUOTES | ENT_HTML5, "UTF-8" );
 		}
 		$inLangRegex = DataGenerator::fetchTemplateRegex( $this->commObject->config['inlang_tags'], false );
-		if ( @preg_match( $inLangRegex, @$returnArray['title'], $match ) ) {
+		if ( isset( $returnArray['title'] ) && preg_match( $inLangRegex, $returnArray['title'], $match ) ) {
 			$params = self::getTemplateParameters( $match[2] );
 			$returnArray['language'] = $params[1];
 			$returnArray['langtitle'] = trim( str_replace( $match[0], '', $returnArray['title'] ) );
@@ -3342,7 +3345,7 @@ class Parser {
 			if ( $returnArray['has_archive'] === false ) {
 				$returnArray['archive_type'] = "template";
 				$returnArray['archive_template'] = [];
-				$returnArray['archive_template']['parameters'] = $this->getTemplateParameters( $params2[2] );
+				$returnArray['archive_template']['parameters'] = $this->getTemplateParameters( $params2[2] ?? "" );
 				$returnArray['archive_template']['name'] = str_replace( "{{", "", $params2[1] );
 				$returnArray['archive_template']['string'] = $params2[0];
 			}
@@ -4201,7 +4204,7 @@ class Parser {
 					}
 
 					if ( $link['is_dead'] === true && $this->commObject->db->dbValues[$tid]['paywall_status'] == 1 &&
-					    preg_match( '/4\d\d/i', $errors[$link['url']], $code ) &&
+					    preg_match( '/4\d\d/i', $errors[$link['url']] ?? '', $code ) &&
 					    array_search( $code[0], [ 401, 402, 403, 412, 428, 440, 449 ] ) !== false ) {
 						$this->commObject->db->dbValues[$tid]['live_state'] = 5;
 					}
