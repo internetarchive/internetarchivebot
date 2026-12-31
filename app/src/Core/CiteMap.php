@@ -522,7 +522,7 @@ class CiteMap {
 					$customValues['type'] = 'timestamp';
 				}
 				foreach ( $customValues as $key => $value ) {
-					$valueString = str_replace( "{{$key}}", $value, $valueString );
+					$valueString = str_replace( "{{$key}}", $value ?? "", $valueString );
 				}
 			} elseif ( is_string( $customValues ) ) $valueString = $customValues;
 		} elseif ( $type == 'other' ) {
@@ -753,7 +753,7 @@ class CiteMap {
 	}
 
 	public function isInvokingModule() {
-		$text = $this->getTemplateSource();
+		$text = (string)$this->getTemplateSource();
 
 		$moduleName = API::getModuleNamespaceName();
 
@@ -1628,7 +1628,7 @@ class CiteMap {
 	}
 
 	public static function setDefaultTemplate( $templateName ) {
-		if ( trim( $templateName, '{}' ) != trim( self::$globalTemplate, '{}' ) ) {
+		if ( trim( $templateName, '{}' ) != trim( self::$globalTemplate ?? "", '{}' ) ) {
 			if ( in_array( $templateName, self::$templateList ) ) {
 				self::$globalTemplate = trim( $templateName, '{}' );
 				self::saveMaps();
