@@ -293,7 +293,8 @@ class API {
 			if ( $this->contentRevisionID === false )
 				throw new UnexpectedValueException( "Page content is missing its revision ID." );
 		}
-		if ( $config['rate_limit'] != 0 ) self::$rateLimit = $config['rate_limit'];
+		// A limit without a number, such as "per day", counts as no limit.
+		if ( (float)$config['rate_limit'] != 0 ) self::$rateLimit = $config['rate_limit'];
 		else self::$rateLimit = false;
 		$tmp = DBCLASS;
 		$this->db = new $tmp( $this );
@@ -1295,7 +1296,7 @@ class API {
 		// Wikis on farms that already save new links to the Wayback Machine never submit live links themselves.
 		if ( defined( 'FARMAUTOARCHIVES' ) && FARMAUTOARCHIVES ) $config['archive_alive'] = 0;
 		self::$rateLimit = $config['rate_limit'];
-		if ( self::$rateLimit == 0 ) self::$rateLimit = false;
+		if ( (float)self::$rateLimit == 0 ) self::$rateLimit = false;
 		if ( isset( $templateList ) ) {
 			$config['citation_tags'] = $templateList;
 		} else $config['citation_tags'] = [];
@@ -1879,7 +1880,7 @@ class API {
 			if ( self::$rateLimit !== false ) {
 				do {
 					$rate = explode( " per ", self::$rateLimit );
-					$number = $rate[0];
+					$number = (float)$rate[0];
 					$period = $rate[1];
 					$expired = strtotime( "-1 $period" );
 					$numberLastEdits = 0;
@@ -1894,7 +1895,8 @@ class API {
 					if ( !isset( $sleepPeriod ) && isset( $lastTime ) ) $sleepPeriod = $lastTime - $expired;
 					if ( $numberLastEdits >= $number ) {
 						echo "RATE LIMIT: Sleeping for $sleepPeriod second(s)...\n";
-						sleep( $sleepPeriod );
+						// The period is negative when the oldest edit has just expired.  Then count again right away.
+						sleep( max( 0, $sleepPeriod ) );
 					}
 				} while ( $numberLastEdits >= $number );
 			} else {
