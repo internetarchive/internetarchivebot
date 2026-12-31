@@ -214,6 +214,9 @@ if ( empty( $accessibleWikis[WIKIPEDIA]['i18nsource'] ) || empty( $accessibleWik
 	if ( !isset( $useKeys ) ) $useKeys = $accessibleWikis[WIKIPEDIA]['usekeys'];
 	if ( !isset( $useWikiDB ) ) $useWikiDB = $accessibleWikis[WIKIPEDIA]['usewikidb'];
 	if ( $useWikiDB == 0 ) $useWikiDB = false;
+	// PHP 7.4 took every name for 0 here, so only the web interface and its worker have used the wikis' databases so far.
+	if ( $callingFile != "guiworker.php" && !( defined( 'USEWEBINTERFACE' ) && USEWEBINTERFACE == 1 ) &&
+	    (int)$useWikiDB == 0 ) $useWikiDB = false;
 	$farmgroup = $accessibleWikis[WIKIPEDIA]['i18nsourcename'];
 }
 if ( !isset( $oauthKeys[$useKeys] ) ) {
