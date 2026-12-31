@@ -9,6 +9,7 @@ date_default_timezone_set( "UTC" );
 ini_set( 'memory_limit', '256M' );
 $_ = PHP_BINARY;
 
+require_once __DIR__ . '/Includes/QueueStatus.php';
 if ( isset( $argv[2] ) ) {
 	$workerName = $argv[2];
 	define( 'UNIQUEID', $workerName );
@@ -126,7 +127,7 @@ while ( true ) {
 		}
 		if ( $jobData['queue_status'] == 0 ) {
 			$updateSQL =
-				"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueue SET `queue_status` = 1 WHERE `queue_status` != 3 AND `queue_status` != 2 AND `assigned_worker` = '" .
+				"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueue SET `queue_status` = 1 WHERE `queue_status` = 0 AND `assigned_worker` = '" .
 				$dbObject->sanitize( $workerName ) . "';";
 			$dbObject->queryDB( $updateSQL );
 			$jobData['queue_status'] = 1;
@@ -202,21 +203,11 @@ while ( true ) {
 
 	$progressCount = $jobData['worker_target'] - $pagesRes->num_rows();
 	while ( $page = $pagesRes->fetch_assoc() ) {
-		$runStatus = $jobData['queue_status'];
-		switch ( $runStatus ) {
-			case 0:
-			case 1:
-				$runStatus = 1;
-				break;
-			case 4:
-				echo "Job suspended.  Sleeping for 1 minute...\n\n";
-				sleep( 60 );
-				break;
-			case 3:
-				echo "Job killed, moving on to another job...\n\n";
-				break;
+		if ( !QueueStatus::active( $dbObject, $jobID, $workerName ) ) {
+			if ( $jobData['queue_status'] == 4 ) sleep( 60 );
+			continue 2;
 		}
-		if ( $runStatus >= 3 ) break;
+		$runStatus = 1;
 
 		if ( $page['status'] != "wait" ) continue;
 		$get = [
@@ -301,6 +292,7 @@ while ( true ) {
 			exit( 4 );
 		}
 
+		if ( !QueueStatus::active( $dbObject, $jobID, $workerName ) ) continue 2;
 		API::enableProfiling();
 		$tmp = APIICLASS;
 		$commObject = new $tmp( $tpage['title'], $pageID, $config );
@@ -347,11 +339,13 @@ while ( true ) {
 	}
 
 	if ( $progressCount == $progressFinal ) {
-		echo "Finished job $jobID\n\n";
 		$updateSQL =
 			"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueue SET `queue_status` = 2, `status_timestamp` = CURRENT_TIMESTAMP, `run_stats` = '" .
 			$dbObject->sanitize( serialize( $runStats ) ) .
-			"', `worker_finished` = $progressCount WHERE `queue_id` = $jobID;";
+			"', worker_finished = $progressCount WHERE " . QueueStatus::condition( $dbObject, $jobID, $workerName );
+		if ( !$dbObject->queryDB( $updateSQL ) ) exit( 100 );
+		if ( $dbObject->getAffectedRows() !== 1 ) continue;
+		echo "Finished job $jobID\n\n";
 		if ( $userObject->hasEmail() && $userObject->getEmailBQComplete() ) {
 			$mailObject = new HTMLLoader( "emailmain", $userObject->getLanguage() );
 			$mailbodysubject = new HTMLLoader( "{{{bqmailjobcompletemsg}}}", $userObject->getLanguage() );
@@ -367,14 +361,10 @@ while ( true ) {
 			          $mailObject->getLoadedTemplate()
 			);
 		}
-		if ( $dbObject->queryDB( $updateSQL ) ) {
-			$dbObject->insertLogEntry( WIKIPEDIA, WIKIPEDIA, "bqchangestatus", "finish", $jobID, "",
-			                           $me->getUserLinkID(), $runStatus, 2, ""
-			);
-			$me->setLastAction( time() );
-		} else {
-			echo "DB Error: " . $dbObject->getError() . ": " . $dbObject->getError( true ) . "\n";
-		}
+		$dbObject->insertLogEntry( WIKIPEDIA, WIKIPEDIA, "bqchangestatus", "finish", $jobID, "",
+		                           $me->getUserLinkID(), $runStatus, 2, ""
+		);
+		$me->setLastAction( time() );
 		$linksAnalyzed = $runStats['linksanalyzed'];
 		$linksArchived = $runStats['linksarchived'];
 		$linksFixed = $runStats['linksrescued'];
