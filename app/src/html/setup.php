@@ -28,9 +28,6 @@ date_default_timezone_set( "UTC" );
 // Create a file named setpath.php in the same directory as this file and set the $path to the root directory containing IABot's library.
 $path = dirname( __FILE__ ) . DIRECTORY_SEPARATOR . "../";
 
-define( 'IAVERBOSE', false );
-define( 'TESTMODE', false );
-
 if ( file_exists( 'setpath.php' ) ) require_once 'setpath.php';
 
 require_once $path . 'sessions.config.inc.php';
@@ -71,8 +68,14 @@ if ( file_exists( $path . 'deadlink.config.local.inc.php'
 @define( 'USER', $user );
 @define( 'PASS', $pass );
 @define( 'DB', $db );
+if ( !empty( $secondaryDB ) ) @define( 'SECONDARYDB', $secondaryDB );
+else @define( 'SECONDARYDB', $db );
+@define( 'IABOTDBSSL', $ssl );
 
 @define( 'ROOTURL', "http://localhost/" );
+
+// Database errors are found by checking what the functions return.
+mysqli_report( MYSQLI_REPORT_OFF );
 
 require_once $path . 'Core/DB.php';
 
