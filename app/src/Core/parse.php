@@ -3135,6 +3135,8 @@ class Parser {
 										$time = "x";
 									} else {
 										$time = DataGenerator::strptimetoepoch( $time );
+										// January 1, 1970 is a mistake, not an access date.  Treat it like an unknown one.
+										if ( $time === 0 ) $time = "x";
 									}
 									$returnArray['access_time'] = $time;
 									break;

@@ -522,6 +522,8 @@ class wikidatawikiParser extends Parser {
 			}
 
 			if ( !isset( $returnArray[$property]['access_time'] ) ) $returnArray[$property]['access_time'] = "x";
+			// January 1, 1970 is a mistake, not an access date.  Treat it like an unknown one.
+			if ( $returnArray[$property]['access_time'] === 0 ) $returnArray[$property]['access_time'] = "x";
 			$returnArray[$property]['tagged_paywall'] = false;
 			$returnArray[$property]['tagged_dead'] = false;
 
