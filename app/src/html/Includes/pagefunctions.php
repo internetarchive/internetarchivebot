@@ -1555,6 +1555,10 @@ function loadURLData( &$jsonOut ) {
 			case "missing":
 				$states = [ 2, 0 ];
 				break;
+			default:
+				// An unknown value finds nothing
+				$states = [];
+				break;
 		}
 		if ( strlen( substr( $fetchSQL, strpos( $fetchSQL, "WHERE" ) ) ) > 5 ) {
 			$fetchSQL .= " AND";
@@ -2398,12 +2402,14 @@ function loadDomainInterface() {
 					}
 				}
 			}
+			// These stay empty if "load" is neither "urls" nor "pages"
+			$domainList = "";
+			$paywallStatus = null;
 			if ( empty( $loadedArguments['load'] ) ) {
 				$bodyHTML->assignElement( "pipeseparatepaywallids", implode( "|", $paywallIDs ) );
 				$paywallSQL =
 					"SELECT * FROM " . DB::quoteIdentifier( DB ) . ".externallinks_paywall WHERE `paywall_id` IN (" . implode( ",", $paywallIDs ) . ");";
 				$res = $dbObject->queryDB( $paywallSQL );
-				$domainList = "";
 				$paywallStatus = -2;
 				while ( $result = $res->fetch_assoc() ) {
 					$domainList .= "<li>" . HTMLLoader::escapeHTML( $result['domain'] ) . "</li>\n";
@@ -3579,8 +3585,8 @@ function loadLogViewer() {
 	$sql = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_userlog" . $logsqljoin . "$logsql";
 	$previoussql = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_userlog" . "$logsqljoin" . "$previoussql";
 	$logElement = "";
+	$counter = 0;
 	if ( $res = $dbObject->queryDB( $sql ) ) {
-		$counter = 0;
 		$result = $res->fetch_all( MYSQLI_ASSOC );
 		loadLogUsers( $result );
 		foreach ( $result as $entry ) {
