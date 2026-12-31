@@ -3,12 +3,21 @@ require_once __DIR__ . '/../app/src/Core/parse.php';
 class ConflictConnection {
 	public static $closed = 0;
 	public $page = 'Title', $pageid = 12, $config = [];
-	public function __construct( $title, $id, $config ) {}
-	public function closeResources() { self::$closed++; }
+
+	public function __construct( $title, $id, $config ) {
+	}
+
+	public function closeResources() {
+		self::$closed++;
+	}
 }
 class ConflictParser extends Parser {
 	public static $calls, $conflicts;
-	public function __construct( $connection ) { $this->commObject = $connection; }
+
+	public function __construct( $connection ) {
+		$this->commObject = $connection;
+	}
+
 	protected function analyzeAttempt( &$links, $web, &$error ) {
 		if ( !$web || $error !== false ) throw new Exception( 'Lost request state' );
 		$links = [ ++self::$calls ];
