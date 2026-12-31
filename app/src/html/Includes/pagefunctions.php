@@ -25,7 +25,7 @@ function getLogText( $logEntry ) {
 		"<a href=\"{{metalogobject}}\">{{htmllogobjecttext}}</a><sup>(<a href=\"{{htmllogobjecthref}}\"><span class=\"glyphicon glyphicon-link\" aria-hidden=\"true\"></span></a>)</sup>"
 	);
 	$logText->assignAfterElement( "metalogobject",
-		"index.php?page=manageurlsingle&url=" . urlencode( $logEntry['log_object_text'] )
+		"index.php?page=manageurlsingle&url=" . urlencode( (string)$logEntry['log_object_text'] )
 	);
 	if ( $logEntry['log_type'] == "permissionchange" || $logEntry['log_type'] == "block" ) {
 		$logText->assignAfterElement( "targetusername", $userCache[$logEntry['log_object']]['user_name'] );
@@ -772,7 +772,7 @@ function loadBotQueue( &$jsonOutAPI = false ) {
 				$statusHTML .= "class=\"progress-bar progress-bar-";
 				if ( $result['queue_status'] == 4 ) {
 					$statusHTML .= "warning";
-				} elseif ( time() - (int)strtotime( $result['status_timestamp'] ) > 300 ) {
+				} elseif ( time() - (int)strtotime( (string)$result['status_timestamp'] ) > 300 ) {
 					$statusHTML .= "danger";
 				} else {
 					$statusHTML .= "info";
@@ -1910,7 +1910,7 @@ function loadURLInterface() {
 			$bodyHTML->assignElement( "urlid", $result['url_id'] );
 			$bodyHTML->assignElement( "urlformdisplaycontrol", "block" );
 			$bodyHTML->assignAfterElement( "accesstime",
-				( (int)strtotime( $result['access_time'] ) > 0 ?
+				( (int)strtotime( (string)$result['access_time'] ) > 0 ?
 					DataGenerator::strftime( $dateFormats['syntax']['@default']['format'],
 						(int)strtotime( $result['access_time'] )
 					) :
@@ -1919,7 +1919,7 @@ function loadURLInterface() {
 			if ( !validatePermission( "alteraccesstime", false ) ) {
 				$bodyHTML->assignElement( "accesstimedisabled", " disabled=\"disabled\"" );
 			}
-			$bodyHTML->assignElement( "deadchecktime", ( (int)strtotime( $result['last_deadCheck'] ) > 0 ?
+			$bodyHTML->assignElement( "deadchecktime", ( (int)strtotime( (string)$result['last_deadCheck'] ) > 0 ?
 				DataGenerator::strftime( $dateFormats['syntax']['@default']['format'],
 					(int)strtotime( $result['last_deadCheck'] )
 				) : "{{{none}}}" )
@@ -2070,7 +2070,7 @@ function loadURLInterface() {
 				);
 				$bodyHTML->assignElement( "snapshottime",
 					DataGenerator::strftime( $dateFormats['syntax']['@default']['format'],
-						strtotime( $result['archive_time'] )
+						strtotime( (string)$result['archive_time'] )
 					)
 				);
 			} else {
@@ -3001,7 +3001,7 @@ function loadJobViewer( &$jsonOutAPI = false ) {
 						$jsonOut['classProg'] = "progress-bar-success";
 						$statusHTML .= "success";
 					} elseif ( $result['queue_status'] == 3 ||
-						time() - (int)strtotime( $result['status_timestamp'] ) > 300
+						time() - (int)strtotime( (string)$result['status_timestamp'] ) > 300
 					) {
 						$jsonOut['classProg'] = "progress-bar-danger";
 						$statusHTML .= "danger";
@@ -4740,8 +4740,8 @@ function loadConfigWiki( $fromSystem = false ) {
 		if ( isset( $configuration['deadlink_tags_data'] ) ) {
 			$bodyHTML->assignElement( "deadlink_tags_data",
 				HTMLLoader::escapeHTML( str_replace( 'NONAME',
-						trim( $configuration['deadlink_tags'][0], "{}" ),
-						$configuration['deadlink_tags_data']->renderMap()['@default']
+						trim( $configuration['deadlink_tags'][0] ?? "", "{}" ),
+						$configuration['deadlink_tags_data']->renderMap()['@default'] ?? ""
 					)
 				)
 			);

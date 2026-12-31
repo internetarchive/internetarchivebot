@@ -96,7 +96,8 @@ class HTMLLoader {
 	}
 
 	public function assignElement( $element, $value ) {
-		$this->template = str_replace( "{{{{" . $element . "}}}}", $value, $this->template );
+		// Values from the database can be null
+		$this->template = str_replace( "{{{{" . $element . "}}}}", $value ?? "", $this->template );
 	}
 
 	public function assignAfterElement( $element, $value ) {
@@ -297,7 +298,7 @@ class HTMLLoader {
 		}
 
 		foreach ( $this->afterLoadedElements as $element => $content ) {
-			$this->template = str_replace( "{{" . $element . "}}", $content, $this->template );
+			$this->template = str_replace( "{{" . $element . "}}", $content ?? "", $this->template );
 		}
 
 		$this->template = str_replace( "‡lang", $this->langCode, $this->template );
