@@ -578,6 +578,8 @@ function runCheckIfDead() {
 		"SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_fpreports LEFT JOIN " . DB::quoteIdentifier( DB ) . ".externallinks_global ON " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_fpreports.report_url_id=" . DB::quoteIdentifier( DB ) . ".externallinks_global.url_id LEFT JOIN " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_user ON " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_fpreports.report_user_id=" . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_user.user_link_id AND " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_fpreports.wiki=" . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_user.wiki LEFT JOIN " . DB::quoteIdentifier( DB ) . ".externallinks_paywall on " . DB::quoteIdentifier( DB ) . ".externallinks_global.paywall_id=" . DB::quoteIdentifier( DB ) . ".externallinks_paywall.paywall_id WHERE `report_status` = '0';";
 	$res = $dbObject->queryDB( $sql );
 	if ( ( $result = $res->fetch_all( MYSQLI_ASSOC ) ) !== false ) {
+		// A report outlives its URL, which is null then.
+		foreach ( $result as $id => $reportedFP ) $result[$id]['url'] = $reportedFP['url'] ?? '';
 		$mailinglist = [];
 		$alreadyReset = [];
 		do {
@@ -929,7 +931,6 @@ function reportFalsePositive( &$jsonOut = false ) {
 			         $_SESSION['precheckedfplistsrorted']['notdeadhash'] . $checksum
 			    )
 			) {
-				$URLCache = [];
 				$toReport = $_SESSION['precheckedfplistsrorted']['toreport'];
 				$errors = $_SESSION['precheckedfplistsrorted']['toreporterrors'];
 				$toReset = $_SESSION['precheckedfplistsrorted']['toreset'];
@@ -1061,6 +1062,7 @@ function reportFalsePositive( &$jsonOut = false ) {
 		"SELECT * FROM " . DB::quoteIdentifier( DB ) . ".externallinks_global LEFT JOIN " . DB::quoteIdentifier( DB ) . ".externallinks_paywall ON " . DB::quoteIdentifier( DB ) . ".externallinks_global.paywall_id=" . DB::quoteIdentifier( DB ) . ".externallinks_paywall.paywall_id WHERE `url` IN ( '" .
 		implode( "', '", $escapedURLs ) . "' );";
 	$res = $dbObject->queryDB( $sql );
+	$URLCache = [];
 	while ( $result = $res->fetch_assoc() ) {
 		$URLCache[$result['url']] = $result;
 	}
@@ -1502,7 +1504,7 @@ function changeURLData( &$jsonOut = false ) {
 			}
 			if ( isset( $loadedArguments['accesstime'] ) &&
 			    date( 'j F Y', $givenEpoch ) !=
-			    date( 'j F Y', (int)strtotime( $result['access_time'] ) )
+			    date( 'j F Y', (int)strtotime( $result['access_time'] ?? '' ) )
 			) {
 				if ( validatePermission( "alteraccesstime", true, $jsonOut ) ) {
 					if ( $givenEpoch === false || $givenEpoch < 978307200 || is_null( $givenEpoch ) ) {
@@ -1708,7 +1710,7 @@ function changeURLData( &$jsonOut = false ) {
 						$dbObject->insertLogEntry( "global", WIKIPEDIA, "urldata", "changeaccess",
 						                           $loadedArguments['urlid'], $loadedArguments['url'],
 						                           $userObject->getUserLinkID(),
-						                           (int)strtotime( $result['access_time'] ),
+						                           (int)strtotime( $result['access_time'] ?? '' ),
 						                           strtotime( $toChange['access_time'] ), $loadedArguments['reason']
 						);
 						break;
@@ -2190,18 +2192,18 @@ function analyzePage( &$jsonOut = false ) {
 		return false;
 	}
 	$checkIfDead = new CheckIfDead();
-	$parts = $checkIfDead->parseURL( $loadedArguments['pagesearch'] );
+	$parts = $checkIfDead->parseURL( $loadedArguments['pagesearch'] ?? '' );
 	if ( $accessibleWikis[WIKIPEDIA]['rooturl'] == "https://" . $parts['host'] . "/" ) {
 		if ( $parts['path'] == "/w/index.php" ) {
-			$query = explode( "&", $parts['query'] );
+			$query = explode( "&", $parts['query'] ?? '' );
 			foreach ( $query as $item ) {
 				$item = explode( "=", $item, 2 );
 				if ( $item[0] == "title" ) {
-					$loadedArguments['pagesearch'] = urldecode( $item[1] );
+					$loadedArguments['pagesearch'] = urldecode( $item[1] ?? '' );
 					break;
 				}
 			}
-		} elseif ( strpos( $parts['path'], "/wiki/" ) !== false ) {
+		} elseif ( strpos( $parts['path'] ?? '', "/wiki/" ) !== false ) {
 			$loadedArguments['pagesearch'] = urldecode( str_replace( "/wiki/", "", $parts['path'] ) );
 		}
 	}
@@ -2441,6 +2443,7 @@ function changeUserGroups() {
 	if ( !validateNotBlocked() ) return false;
 
 	$userGroups = DB::getConfiguration( "global", "interface-usergroups" );
+	if ( !isset( $loadedArguments['usergroupname'] ) ) $loadedArguments['usergroupname'] = "";
 
 	if ( isset( $userGroups[$loadedArguments['usergroupname']] ) ) {
 		$toModify = $userGroups[$loadedArguments['usergroupname']];
@@ -2549,6 +2552,7 @@ function changeArchiveRules() {
 	if ( !validateChecksum() ) return false;
 	if ( !validateNotBlocked() ) return false;
 
+	if ( !isset( $loadedArguments['templatename'] ) ) $loadedArguments['templatename'] = "";
 	CiteMap::getMaps( WIKIPEDIA, false, 'archive' );
 	if ( CiteMap::registerArchiveObject( $loadedArguments['templatename'] ) ) $newMap = true;
 	else $newMap = false;
@@ -2618,7 +2622,7 @@ function updateCiteRules() {
 	if ( !empty( $loadedArguments['whichForm'] ) ) {
 		CiteMap::getMaps( WIKIPEDIA );
 		if ( $loadedArguments['whichForm'] == 1 ) {
-			$citeList = array_unique( explode( "\n", $loadedArguments['cite_list'] ) );
+			$citeList = array_unique( explode( "\n", $loadedArguments['cite_list'] ?? '' ) );
 			sort( $citeList );
 			foreach ( $citeList as $template ) {
 				CiteMap::registerTemplate( '{{' . trim( $template, '{} ' ) . '}}' );

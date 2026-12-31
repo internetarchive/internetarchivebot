@@ -37,7 +37,7 @@ if ( isset( $_GET['oauth_verifier'] ) && $_GET['oauth_verifier'] && $oauth->getO
 		$url = $_SESSION['post']['returnto'];
 		unset( $_SESSION['post']['returnto'] );
 	} else $url = "oauthcallback.php";
-	if ( strpos( $url, "?" ) !== false ) {
+	if ( strpos( $url ?? '', "?" ) !== false ) {
 		$url .= "&returnedfrom=oauthcallback";
 	} else {
 		$url .= "?returnedfrom=oauthcallback";
@@ -62,6 +62,7 @@ if ( isset( $_GET['oauth_verifier'] ) && $_GET['oauth_verifier'] && $oauth->getO
 }
 
 if ( isset( $_GET['action'] ) || isset( $_POST['action'] ) ) {
+	$action = null;
 	if ( isset( $_GET['action'] ) ) {
 		$action = $_GET['action'];
 		unset( $_GET['action'] );

@@ -171,7 +171,7 @@ class User {
 			$filterString = str_replace( '\\', '/', $filterString );
 
 			if ( $this->oauthObject->hasBadOAuthHost() ) {
-				parse_str( $_SERVER['QUERY_STRING'], $params );
+				parse_str( $_SERVER['QUERY_STRING'] ?? '', $params );
 				unset( $params['wiki'] );
 				$query = http_build_query( $params );
 
@@ -228,8 +228,8 @@ class User {
 					$this->blockSource = "internal";
 				}
 				$_SESSION['user_link_id'] = $this->userLinkID = $dbUser['user_link_id'];
-				$this->lastAction = strtotime( $dbUser['last_action'] );
-				if ( strtotime( $dbUser['last_login'] ) !== $this->lastLogon ) {
+				$this->lastAction = strtotime( $dbUser['last_action'] ?? '' );
+				if ( strtotime( $dbUser['last_login'] ?? '' ) !== $this->lastLogon ) {
 					$changeUserArray['last_login'] =
 						date( 'Y-m-d H:i:s', $this->lastLogon );
 				}
@@ -354,8 +354,8 @@ class User {
 					}
 					$this->compileFlags();
 				}
-				$this->lastLogon = strtotime( $dbUser['last_login'] );
-				$this->lastAction = strtotime( $dbUser['last_action'] );
+				$this->lastLogon = strtotime( $dbUser['last_login'] ?? '' );
+				$this->lastAction = strtotime( $dbUser['last_action'] ?? '' );
 				if ( $dbUser['blocked'] == 1 ) {
 					$this->blocked = true;
 					$this->blockSource = "internal";
@@ -385,7 +385,7 @@ class User {
 					$this->defaultLanguage =
 						$dbUser['user_default_language'];
 				}
-				if ( strtotime( $dbUser['last_login'] ) !== $this->lastLogon ) {
+				if ( strtotime( $dbUser['last_login'] ?? '' ) !== $this->lastLogon ) {
 					$changeUserArray['last_login'] =
 						date( 'Y-m-d H:i:s', $this->lastLogon );
 				}

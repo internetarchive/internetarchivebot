@@ -178,7 +178,7 @@ class OAuth {
 
 			if ( $requestInfo['redirect_count'] > 0 && ( is_object( $token ) && isset( $token->error ) ) ) {
 				$parts = parse_url( $requestInfo['url'] );
-				$queryParts = explode( '&', $parts['query'] );
+				$queryParts = explode( '&', $parts['query'] ?? '' );
 				$url = "{$parts['scheme']}://";
 				$url .= $parts['host'];
 				$url .= $parts['path'];
@@ -284,7 +284,7 @@ class OAuth {
 				$headerArr = [
 					// OAuth information
 					'oauth_consumer_key'     => CONSUMERKEY,
-					'oauth_token'            => $_SESSION["{$useKeys}accesstokenKey"],
+					'oauth_token'            => $_SESSION["{$useKeys}accesstokenKey"] ?? '',
 					'oauth_version'          => '1.0',
 					'oauth_nonce'            => md5( microtime() . mt_rand() ),
 					'oauth_timestamp'        => time(),
@@ -396,7 +396,8 @@ class OAuth {
 
 		$_SESSION['username'] = $payload->username;
 		$_SESSION['userid'] = $payload->sub;
-		$_SESSION['registered'] = strtotime( $payload->registered );
+		// The oldest accounts have no registration date.
+		$_SESSION['registered'] = strtotime( $payload->registered ?? '' );
 		$_SESSION['usergroups'] = $payload->groups;
 		$_SESSION['userrights'] = $payload->rights;
 		// Identify flags partial blocks too, but only a sitewide block should lock the user out of the tool.
@@ -546,7 +547,7 @@ class OAuth {
 
 			if ( $requestInfo['redirect_count'] > 0 && ( is_object( $token ) && isset( $token->error ) ) ) {
 				$parts = parse_url( $requestInfo['url'] );
-				$queryParts = explode( '&', $parts['query'] );
+				$queryParts = explode( '&', $parts['query'] ?? '' );
 				$url = "{$parts['scheme']}://";
 				$url .= $parts['host'];
 				$url .= $parts['path'];
