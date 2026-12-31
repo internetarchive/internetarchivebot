@@ -3764,10 +3764,11 @@ class API {
 				];
 				$data =
 					self::makeHTTPRequest( $url, $tpost, true, false, [], [ "Wayback-Api-Version: 2" ], $metricsArray, $limit );
+				// Setting an option clears the error, so read it first.
+				$returnArray['error'] = curl_error( self::$globalCurl_handle );
 				curl_setopt( self::$globalCurl_handle, CURLOPT_HEADER, 0 );
 				$header_size = curl_getinfo( self::$globalCurl_handle, CURLINFO_HEADER_SIZE );
 				$returnArray['headers'] = self::http_parse_headers( substr( $data, 0, $header_size ) );
-				$returnArray['error'] = curl_error( self::$globalCurl_handle );
 				$returnArray['code'] = curl_getinfo( self::$globalCurl_handle, CURLINFO_HTTP_CODE );
 				// Header names can arrive in any case, so look this one up case-insensitively.
 				$runtimeError = array_change_key_case( $returnArray['headers'], CASE_LOWER )
