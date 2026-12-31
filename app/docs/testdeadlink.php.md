@@ -12,7 +12,7 @@ The testdeadlink.php checks all URLs concurrently.
 5. Create an accessConfig.php in the parent folder to the html root directory.
 6. Set the variable **$accessCodes** as an array of authorization strings to be used for authorizing use of the endpoint.  The strings can be anything you wish it to be.
 
-Note: The CheckIfDead library requires an environment with PHP 7.3 or newer.  Installing TOR on the host is recommended.
+Note: The CheckIfDead library requires an environment with PHP 8.4 or newer.  Installing TOR on the host is recommended.
 
 Note: It is recommended to set the gateway timeout and PHP execution timeout values to 5 minutes or higher while allowing multiple concurrent requests on the web server.
 

@@ -31,7 +31,7 @@ IABot's functions are in several different classes, based on the functions they 
 
 IABot requires the following to run:
 
-* PHP 7.2.9 or higher with intl, curl, mysqli, mysqlnd, json, pcntl, and tideways/xhprof (optional)
+* PHP 8.4 or higher with intl, curl, mbstring, mysqli, mysqlnd, pcntl, and tideways/xhprof (optional)
 * A tor package from HomeBrew, apt, or some other package handler
 * A SQL database (latest MariaDB recommended)
 * [Composer](https://getcomposer.org/)

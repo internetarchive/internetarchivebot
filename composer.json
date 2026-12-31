@@ -1,22 +1,23 @@
 {
   "config": {
       "platform": {
-          "php": "7.4.3"
+          "php": "8.4.0"
       },
       "allow-plugins": {
           "php-http/discovery": true
       }
   },
   "require": {
-    "wikimedia/deadlinkchecker": ">=v1.8",
+    "php": ">=8.4",
+    "wikimedia/deadlinkchecker": "1.9.x-dev",
     "neitanod/forceutf8": "dev-master",
-    "wikimedia/utfnormal": "^4.0",
+    "wikimedia/utfnormal": "^5.0",
     "php-http/curl-client": "^2.2",
-    "sentry/sdk": "^3.1",
+    "sentry/sdk": "^4.0",
     "influxdb/influxdb-php": "^1.15",
     "influxdata/influxdb-client-php": "^3.3",
     "guzzlehttp/guzzle": "^7.5",
-    "phpmailer/phpmailer": "^6.8.0",
+    "phpmailer/phpmailer": "^7.0",
     "wikimedia/language-data": "^1.1"
   },
   "repositories": [
