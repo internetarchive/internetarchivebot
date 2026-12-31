@@ -1164,7 +1164,7 @@ class CiteMap {
 	}
 
 	protected static function escapeMapValue( $value ) {
-		return str_replace( ':', '\\:', $value );
+		return str_replace( ':', '\\:', $value ?? "" );
 	}
 
 	protected static function getTitleLinkValues( $configArray ) {
@@ -1366,6 +1366,8 @@ class CiteMap {
 						if ( !empty( $match[4] ) ) $params['live'][] = self::parseLuaObject( $match[4] );
 					} elseif ( !empty( $match[2] ) ) {
 						$params['live'] = self::parseLuaObject( $match[2] );
+						// The module can take the list from somewhere else, then there are no values to read.
+						if ( !is_array( $params['live'] ) ) $params['live'] = [];
 					} else {
 						$params['live'] = [ '???' ];
 					}
@@ -1373,6 +1375,7 @@ class CiteMap {
 						$params['unknown'] = [ self::parseLuaObject( $match[5] ) ];
 					} elseif ( !empty( $match[6] ) ) {
 						$params['unknown'] = self::parseLuaObject( $match[6] );
+						if ( !is_array( $params['unknown'] ) ) $params['unknown'] = [];
 					}
 					foreach ( $params['live'] as $param ) {
 						$tid = array_search( $param, $tmp );
