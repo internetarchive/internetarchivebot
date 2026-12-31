@@ -106,16 +106,16 @@ class OAuth {
 				}
 
 				if ( !isset( $_SESSION['apiaccess'] ) && $this->isLoggedOn() ) {
-					define( 'ACCESSTOKEN', $_SESSION["{$useKeys}accesstokenKey"] );
-					define( 'ACCESSSECRET', $_SESSION["{$useKeys}accesstokenSecret"] );
+					define( 'ACCESSTOKEN', $_SESSION["{$useKeys}accesstokenKey"] ?? '' );
+					define( 'ACCESSSECRET', $_SESSION["{$useKeys}accesstokenSecret"] ?? '' );
 					define( 'USERNAME', $_SESSION['username'] );
 				} elseif ( isset( $_SESSION['apiaccess'] ) ) $this->logout();
 			} else {
 				if ( !$this->isLoggedOn() ) {
 					$this->authenticate( true );
 				} elseif ( !isset( $_SESSION['apiaccess'] ) ) {
-					define( 'ACCESSTOKEN', $_SESSION["{$useKeys}accesstokenKey"] );
-					define( 'ACCESSSECRET', $_SESSION["{$useKeys}accesstokenSecret"] );
+					define( 'ACCESSTOKEN', $_SESSION["{$useKeys}accesstokenKey"] ?? '' );
+					define( 'ACCESSSECRET', $_SESSION["{$useKeys}accesstokenSecret"] ?? '' );
 					define( 'USERNAME', $_SESSION['username'] );
 				} else {
 					// An API client that authenticated in an earlier request and sent the session's cookie.

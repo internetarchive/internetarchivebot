@@ -908,7 +908,7 @@ class CiteMap {
 			if ( $this->setLuaConfiguration( API::getModuleNamespaceName() . ":" . $CSLocation[1] ) ) {
 				$module = $this->getModuleSource();
 				$config = $this->getLuaConfiguration();
-				$config = self::parseCSConfig( $config );
+				$config = self::parseCSConfig( $config ) ?: [];
 				$mapValues = self::getMapValues( $config, $module );
 				$mapString = self::buildMasterMapString( $mapValues );
 

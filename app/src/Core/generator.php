@@ -848,7 +848,7 @@ class DataGenerator {
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	public static function wikiSyntaxSanitize( $input, $isInTemplate = false, $sanitizeTemplates = false ) {
-		$output = str_replace( "[", "&#91;", $input );
+		$output = str_replace( "[", "&#91;", $input ?? "" );
 		$output = str_replace( "]", "&#93;", $output );
 
 		if ( $isInTemplate ) {

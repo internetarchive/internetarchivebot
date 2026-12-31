@@ -767,7 +767,8 @@ class wikidatawikiAPI extends API {
 				$entity[$property][0]['references'][0]['snaks']['P2960'][0]['datatype'] = "time";
 				$entity[$property][0]['references'][0]['snaks']['P2960'][0]['datavalue']['type'] = "time";
 				$entity[$property][0]['references'][0]['snaks']['P2960'][0]['datavalue']['value']['time'] =
-					date( '+Y\-m\-d\T00\:00\:00\Z', $data['newdata']['archive_time'] );
+					// PHP 8 takes a missing time for now, and not for 0.
+					date( '+Y\-m\-d\T00\:00\:00\Z', (int)$data['newdata']['archive_time'] );
 				$entity[$property][0]['references'][0]['snaks']['P2960'][0]['datavalue']['value']['timezone'] = 0;
 				$entity[$property][0]['references'][0]['snaks']['P2960'][0]['datavalue']['value']['before'] = 0;
 				$entity[$property][0]['references'][0]['snaks']['P2960'][0]['datavalue']['value']['after'] = 0;
