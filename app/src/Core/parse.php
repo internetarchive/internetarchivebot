@@ -202,15 +202,6 @@ class Parser {
 
 	// Only a confirmed edit conflict returns null. A web timeout returns false.
 	protected function analyzeAttempt( &$modifiedLinks, $webRequest, &$editError ) {
-		if ( DEBUG === false || LIMITEDRUN === true ) {
-			DB::setCheckpoint( [
-				                   'checkpoint' => serialize( [
-					                                              'title' => $this->commObject->page,
-					                                              'id'    => $this->commObject->pageid
-				                                              ]
-				                   )
-			                   ] );
-		}
 		$dumpcount = 0;
 		$this->sourceReplacements = [];
 		unset( $tmp );

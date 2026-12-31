@@ -24,6 +24,27 @@ final class WorkerCheckpoint {
 		return $batch;
 	}
 
+	/**
+	 * Decide whether to analyze the next page or to skip it, and return the record to save before starting on it.
+	 *
+	 * A page that was analyzed to the end is followed by another one, so a page that's started again and again keeps
+	 * ending the worker.  After 5 starts it's skipped.  If 3 pages in a row had to be skipped, the pages are probably
+	 * not to blame, so nothing more is skipped until a page works again.
+	 *
+	 * @param array|false $last The saved record of the page started last
+	 * @param int|string $id The page that's about to be started
+	 *
+	 * @return array The record to save.  'skip' tells whether to skip the page.
+	 */
+	public static function startPage( $last, $id ) {
+		$again = ( $last['id'] ?? null ) === $id;
+		$starts = $again ? ( $last['starts'] ?? 1 ) + 1 : 1;
+		$skipped = $again || !empty( $last['skip'] ) ? ( $last['skipped'] ?? 0 ) : 0;
+		$skip = $starts > 5 && $skipped < 3;
+
+		return [ 'id' => $id, 'starts' => $starts, 'skip' => $skip, 'skipped' => $skipped + (int)$skip ];
+	}
+
 	public static function stats( $raw, $gui = false ) {
 		$stats = self::decode( $raw );
 		if ( !$stats ) return false;

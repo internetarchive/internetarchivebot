@@ -191,10 +191,9 @@ while ( true ) {
 				$pages = $pages[0];
 				DB::setCheckpoint( [ 'c' => serialize( [ 'pages' => $pages, 'return' => $return ] ) ] );
 			} else {
-				if ( $lastpage !== false ) {
-					foreach ( $pages as $tcount => $tpage ) if ( $lastpage['title'] == $tpage['title'] ) break;
-					$pages = array_slice( $pages, $tcount );
-				}
+				// If the last page isn't in the list, none of the list has been worked on yet.
+				$tcount = array_search( $lastpage['id'] ?? null, array_column( $pages, 'pageid' ), true );
+				if ( $tcount !== false ) $pages = array_slice( $pages, $tcount );
 			}
 			echo "Round $iteration: Fetched " . count( $pages ) . " articles!!\n\n";
 		} elseif ( $config['page_scan'] ==
@@ -223,10 +222,9 @@ while ( true ) {
 				$pages = $pages[0];
 				DB::setCheckpoint( [ 'c' => serialize( [ 'pages' => $pages, 'return' => $return ] ) ] );
 			} else {
-				if ( $lastpage !== false ) {
-					foreach ( $pages as $tcount => $tpage ) if ( $lastpage['title'] == $tpage['title'] ) break;
-					$pages = array_slice( $pages, $tcount );
-				}
+				// If the last page isn't in the list, none of the list has been worked on yet.
+				$tcount = array_search( $lastpage['id'] ?? null, array_column( $pages, 'pageid' ), true );
+				if ( $tcount !== false ) $pages = array_slice( $pages, $tcount );
 			}
 			echo "Round $iteration: Fetched " . count( $pages ) . " articles!!\n\n";
 		}
@@ -250,6 +248,22 @@ while ( true ) {
 				$contentBatch = API::getBatchText( $batches[$nextIndex], 'pageid', $unhandledObjects, true,
 					$contentRevisionIDs );
 				$nextIndex++;
+			}
+			// The wiki didn't give us the page's text.  That's not the page's fault, so start over without counting it.
+			if ( !isset( $contentBatch[$tpage['pageid']] ) ) {
+				error_log( "Couldn't get the text of page {$tpage['pageid']}.  Restarting." );
+				exit( 1 );
+			}
+			// A page that keeps ending the worker must not hold up all the pages after it.
+			if ( DEBUG === false || LIMITEDRUN === true ) {
+				$start = WorkerCheckpoint::startPage(
+					WorkerCheckpoint::lastPage( DB::getCheckpoint()['checkpoint'] ), $tpage['pageid'] );
+				DB::setCheckpoint( [ 'checkpoint' => serialize( [ 'title' => $tpage['title'] ] + $start ) ] );
+				if ( $start['skip'] ) {
+					error_log( "Skipping page {$tpage['pageid']}.  It ended the worker 5 times in a row." );
+					unset( $contentBatch[$tpage['pageid']] );
+					continue;
+				}
 			}
 			$pagesAnalyzed++;
 			$runpagecount++;

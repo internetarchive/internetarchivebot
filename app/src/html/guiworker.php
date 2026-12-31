@@ -194,7 +194,7 @@ while ( true ) {
 		continue;
 	}
 
-	$pagesSQL = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages WHERE `queue_id` = $jobID AND `status` = 'wait';";
+	$pagesSQL = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages WHERE `queue_id` = $jobID AND `status` = 'wait' ORDER BY `entry_id`;";
 	if ( !$pagesRes = $dbObject->queryDB( $pagesSQL ) ) {
 		echo "Unable to access page list.\n";
 		exit( 100 );
@@ -306,6 +306,27 @@ while ( true ) {
 		$commObject = new $tmp( $tpage['title'], $pageID, $config );
 		$tmp = PARSERCLASS;
 		$parser = new $tmp( $commObject );
+		// The wiki didn't give us the page's text.  That's not the page's fault, so start over without counting it.
+		if ( $commObject->content === null ) {
+			echo "Couldn't get the text of page $pageID.  Waiting 1 minute and restarting.\n\n";
+			sleep( 60 );
+			exit( 4 );
+		}
+		// A page that keeps ending the worker must not hold up the rest of the job.
+		$runStats['lastpage'] = WorkerCheckpoint::startPage( $runStats['lastpage'] ?? false, $page['entry_id'] );
+		$updateSQL = "UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueue SET `run_stats` = '" .
+			$dbObject->sanitize( serialize( $runStats ) ) . "' WHERE `queue_id` = $jobID;";
+		$dbObject->queryDB( $updateSQL );
+		if ( $runStats['lastpage']['skip'] ) {
+			error_log( "Skipping page $pageID in job $jobID.  It ended the worker 5 times in a row." );
+			$updateSQL = "UPDATE " . DB::quoteIdentifier( SECONDARYDB ) .
+				".externallinks_botqueuepages SET `status` = 'skipped', `status_timestamp` = CURRENT_TIMESTAMP WHERE `entry_id` = {$page['entry_id']}";
+			$dbObject->queryDB( $updateSQL );
+			$commObject->closeResources();
+			continue;
+		}
+		// This page ended the worker before, so don't try it again right away.
+		if ( $runStats['lastpage']['starts'] > 1 ) sleep( 60 );
 		$stats = $parser->analyzePage();
 		$commObject->closeResources();
 		$parser = $commObject = null;
@@ -348,6 +369,7 @@ while ( true ) {
 
 	if ( $progressCount == $progressFinal ) {
 		echo "Finished job $jobID\n\n";
+		unset( $runStats['lastpage'] );
 		$updateSQL =
 			"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueue SET `queue_status` = 2, `status_timestamp` = CURRENT_TIMESTAMP, `run_stats` = '" .
 			$dbObject->sanitize( serialize( $runStats ) ) .
