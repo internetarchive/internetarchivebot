@@ -35,12 +35,9 @@ class PHPMailer implements EmailDriver {
 	protected $usingDummy = false;
 
 	public function __construct( array $config = [] ) {
-		$this->recipients = '';
-		$this->CC = '';
-		$this->BCC = '';
 		$this->subject = '';
 		$this->body = '';
-		$this->sender = '';
+		$this->sender = [ 'name' => '', 'email' => '' ];
 		$this->headers = [];
 
 		$this->config = $config;

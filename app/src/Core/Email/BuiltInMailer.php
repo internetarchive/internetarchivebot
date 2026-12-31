@@ -117,7 +117,8 @@ class BuiltInMailer implements EmailDriver {
 
 		if ( !empty( $this->BCC ) ) $headers[] = "BCC: {$this->BCC}";
 
-		return mail( $this->recipients, $this->subject, $this->body, $headers );
+		// A list isn't accepted here, only one text or header names as keys.
+		return mail( $this->recipients, $this->subject, $this->body, implode( "\r\n", $headers ) );
 	}
 
 }
