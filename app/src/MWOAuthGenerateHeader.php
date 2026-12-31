@@ -9,7 +9,7 @@ define( 'ACCESSSECRET', $argv[4] );
 
 echo generateOAuthHeader( 'GET', $argv[5] );
 
-function generateOAuthHeader( $method = 'GET', $url ) {
+function generateOAuthHeader( $method, $url ) {
 	$headerArr = [
 		// OAuth information
 		'oauth_consumer_key'     => CONSUMERKEY,

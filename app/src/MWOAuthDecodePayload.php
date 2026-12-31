@@ -3,9 +3,10 @@
 if ( !isset( $argv[2] ) || !isset( $argv[1] ) ) die( "FAIL" );
 
 define( 'CONSUMERSECRET', $argv[1] );
+$data = $argv[2];
 
 // There are three fields in the response
-$fields = explode( '.', $argv[2] );
+$fields = explode( '.', $data );
 if ( count( $fields ) !== 3 ) {
 	$error = 'Invalid identify response: ' . htmlspecialchars( $data );
 
@@ -17,7 +18,7 @@ $header = base64_decode( strtr( $fields[0], '-_', '+/' ), true );
 if ( $header !== false ) {
 	$header = json_decode( $header );
 }
-if ( !is_object( $header ) || $header->typ !== 'JWT' || $header->alg !== 'HS256' ) {
+if ( !is_object( $header ) || ( $header->typ ?? '' ) !== 'JWT' || ( $header->alg ?? '' ) !== 'HS256' ) {
 	$error = 'Invalid header in identify response: ' . htmlspecialchars( $data );
 
 	goto loginerror;
