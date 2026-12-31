@@ -1717,12 +1717,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/wikimedia/DeadlinkChecker.git",
-                "reference": "dbbc9b6dd807d1825fe592c99e16b2d10f93b15e"
+                "reference": "cbed3f553c3191b28f3bb31a5e344c797b4b623b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/wikimedia/DeadlinkChecker/zipball/dbbc9b6dd807d1825fe592c99e16b2d10f93b15e",
-                "reference": "dbbc9b6dd807d1825fe592c99e16b2d10f93b15e",
+                "url": "https://api.github.com/repos/wikimedia/DeadlinkChecker/zipball/cbed3f553c3191b28f3bb31a5e344c797b4b623b",
+                "reference": "cbed3f553c3191b28f3bb31a5e344c797b4b623b",
                 "shasum": ""
             },
             "require": {
@@ -1783,7 +1783,7 @@
                 "source": "https://github.com/wikimedia/DeadlinkChecker/tree/v1.9",
                 "issues": "https://github.com/wikimedia/DeadlinkChecker/issues"
             },
-            "time": "2026-12-31T19:39:41+00:00"
+            "time": "2026-12-31T19:50:10+00:00"
         },
         {
             "name": "wikimedia/language-data",
