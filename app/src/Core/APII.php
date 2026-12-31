@@ -4992,13 +4992,20 @@ class API {
 			$returnArray['url'] = $match[2];
 			$returnArray['archive_time'] = $date->getTimestamp();
 			$returnArray['archive_host'] = "vefsafn";
-		} elseif ( preg_match( '/\/\/wayback\.vefsafn\.is\/wayback\/(\d*?)\/(\S*)/i', $url, $match ) ) {
-			$returnArray['archive_url'] = "http://wayback.vefsafn.is/wayback/" . $match[1] . "/" .
-				$match[2];
-			$returnArray['url'] = $match[2];
-			$returnArray['archive_time'] = strtotime( $match[1] );
+		} elseif ( preg_match( '/^(?:https?:)?\/\/wayback\.vefsafn\.is\/wayback\/(\d{14})([a-z_]+)?\/((?:https?|ftp):\/\/\S+)/i', $url, $match ) ) {
+			// wayback.vefsafn.is now only redirects to vefsafn.is/is/, has no valid TLS
+			// certificate, and its redirect drops replay modifiers and one slash of the
+			// original URL's scheme. Rewrite to the current form, keeping both intact.
+			$date = DateTime::createFromFormat( '!YmdHis', $match[1], new DateTimeZone( 'UTC' ) );
+			$errors = DateTime::getLastErrors();
+			if ( $date === false || ( $errors !== false &&
+				( $errors['warning_count'] > 0 || $errors['error_count'] > 0 ) ) ) return $returnArray;
+			$returnArray['archive_url'] = "https://vefsafn.is/is/" . $match[1] .
+				( isset( $match[2] ) ? $match[2] : '' ) . "/" . $match[3];
+			$returnArray['url'] = $match[3];
+			$returnArray['archive_time'] = $date->getTimestamp();
 			$returnArray['archive_host'] = "vefsafn";
-			if ( $url != $returnArray['archive_url'] ) $returnArray['convert_archive_url'] = true;
+			$returnArray['convert_archive_url'] = true;
 		}
 
 		return $returnArray;

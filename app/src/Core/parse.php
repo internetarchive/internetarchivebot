@@ -3544,7 +3544,7 @@ class Parser {
 											break;
 										case "@vefsafn":
 											$archiveURL =
-												"http://wayback.vefsafn.is/wayback/{$archiveURLTimestamp}/{$originalURL}";
+												"https://vefsafn.is/is/{$archiveURLTimestamp}/{$originalURL}";
 											break;
 										case "@proni":
 											$archiveURL =
