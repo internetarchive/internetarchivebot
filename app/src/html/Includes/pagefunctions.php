@@ -2159,14 +2159,12 @@ function loadURLInterface() {
 						curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 0 );
 						curl_setopt( $ch, CURLOPT_SSL_VERIFYPEER, true );
 						curl_setopt( $ch, CURLOPT_SSL_VERIFYHOST, 2 );
-						curl_setopt( $ch, CURLOPT_SAFE_UPLOAD, true );
 						curl_setopt( $ch, CURLOPT_URL, $url );
 						curl_setopt( $ch, CURLOPT_HTTPHEADER, [ API::generateOAuthHeader( 'POST', $url ) ] );
 						curl_setopt( $ch, CURLOPT_HTTPGET, 0 );
 						curl_setopt( $ch, CURLOPT_POST, 1 );
 						curl_setopt( $ch, CURLOPT_POSTFIELDS, $post );
 						$data = curl_exec( $ch );
-						curl_close( $ch );
 						$data = json_decode( $data, true );
 						if ( empty( $data['error'] ) && isset( $data['query']['pages'] ) &&
 						     is_array( $data['query']['pages'] ) ) {
@@ -2594,14 +2592,12 @@ function loadDomainInterface() {
 								curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 0 );
 								curl_setopt( $ch, CURLOPT_SSL_VERIFYPEER, true );
 								curl_setopt( $ch, CURLOPT_SSL_VERIFYHOST, 2 );
-								curl_setopt( $ch, CURLOPT_SAFE_UPLOAD, true );
 								curl_setopt( $ch, CURLOPT_URL, $url );
 								curl_setopt( $ch, CURLOPT_HTTPHEADER, [ API::generateOAuthHeader( 'POST', $url ) ] );
 								curl_setopt( $ch, CURLOPT_HTTPGET, 0 );
 								curl_setopt( $ch, CURLOPT_POST, 1 );
 								curl_setopt( $ch, CURLOPT_POSTFIELDS, $post );
 								$data = curl_exec( $ch );
-								curl_close( $ch );
 								$data = json_decode( $data, true );
 								if ( empty( $data['error'] ) && isset( $data['query']['pages'] ) &&
 								     is_array( $data['query']['pages'] ) ) {
