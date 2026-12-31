@@ -5,6 +5,7 @@ if ( PHP_SAPI !== 'cli' ) {
 	exit( 1 );
 }
 set_include_path( get_include_path() . PATH_SEPARATOR . dirname( __FILE__ ) . DIRECTORY_SEPARATOR );
+require_once __DIR__ . '/Includes/QueueProgress.php';
 date_default_timezone_set( "UTC" );
 ini_set( 'memory_limit', '256M' );
 $_ = PHP_BINARY;
@@ -195,7 +196,7 @@ while ( true ) {
 	}
 
 	$pagesSQL = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages WHERE `queue_id` = $jobID AND `status` = 'wait';";
-	if ( !$pagesRes = $dbObject->queryDB( $pagesSQL ) ) {
+	if ( !$pagesRes = $dbObject->queryDB( $pagesSQL, true ) ) {
 		echo "Unable to access page list.\n";
 		exit( 100 );
 	}
@@ -241,9 +242,7 @@ while ( true ) {
 				if ( isset( $tpage['missing'] ) || isset( $tpage['invalid'] ) || $tpage['ns'] < 0 ) {
 					$progressCount++;
 					$page['status'] = "skipped";
-					$updateSQL =
-						"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages SET `status` = '{$page['status']}', `status_timestamp` = CURRENT_TIMESTAMP WHERE `entry_id` = {$page['entry_id']}";
-					$dbObject->queryDB( $updateSQL );
+					QueueProgress::record( $dbObject, $workerName, $jobID, $page, $progressCount, $runStats );
 					break;
 				} elseif ( isset( $tpage['pageid'] ) && is_int( $tpage['pageid'] ) && $tpage['pageid'] > 0 ) {
 					$pageID = $tpage['pageid'];
@@ -265,17 +264,13 @@ while ( true ) {
 		} elseif ( empty( $page['page_title'] ) ) {
 			$progressCount++;
 			$page['status'] = "skipped";
-			$updateSQL =
-				"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages SET `status` = '{$page['status']}', `status_timestamp` = CURRENT_TIMESTAMP WHERE `entry_id` = {$page['entry_id']}";
-			$dbObject->queryDB( $updateSQL );
-			break;
+			QueueProgress::record( $dbObject, $workerName, $jobID, $page, $progressCount, $runStats );
+			continue;
 		} elseif ( isset( $data['query']['normalized'] ) && empty( $data['query']['normalized']['to'] ) ) {
 			$progressCount++;
 			$page['status'] = "skipped";
-			$updateSQL =
-				"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages SET `status` = '{$page['status']}', `status_timestamp` = CURRENT_TIMESTAMP WHERE `entry_id` = {$page['entry_id']}";
-			$dbObject->queryDB( $updateSQL );
-			break;
+			QueueProgress::record( $dbObject, $workerName, $jobID, $page, $progressCount, $runStats );
+			continue;
 		} else {
 			echo "API error encountered during page validation.  Waiting 1 minute and restarting.\n";
 			echo "Curl Error: " . curl_errno( $ch ) . ": " . curl_error( $ch ) . "\n\n";
@@ -322,23 +317,15 @@ while ( true ) {
 		$runStats['waybacksadded'] += $stats['waybacksadded'];
 		$runStats['othersadded'] += $stats['othersadded'];
 
-		$updateSQL =
-			"UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueue SET `status_timestamp` = CURRENT_TIMESTAMP, `queue_status` = @status := `queue_status`, `assigned_worker` = '" .
-			$dbObject->sanitize( $workerName ) .
-			"', `worker_finished` = $progressCount, `run_stats` = '" . $dbObject->sanitize( serialize( $runStats ) ) .
-			"' WHERE `queue_id` = $jobID;";
-		if ( $dbObject->queryDB( $updateSQL ) ) {
-			$sql = "SELECT @status as queue_status;";
-			if ( $jobRes = $dbObject->queryDB( $sql ) ) {
-				$jobData = $jobRes->fetch_assoc();
-				$jobRes->free();
-				$updateSQL = "UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages SET `status` = '{$page['status']}', `rev_id` = " .
-				             (int)$stats['revid'] .
-				             ", `status_timestamp` = CURRENT_TIMESTAMP WHERE `entry_id` = {$page['entry_id']}";
-				$dbObject->queryDB( $updateSQL );
-			}
-		}
+		QueueProgress::record( $dbObject, $workerName, $jobID, $page, $progressCount, $runStats, $stats['revid'] );
+		$sql = "SELECT queue_status FROM " . DB::quoteIdentifier( SECONDARYDB ) .
+		       ".externallinks_botqueue WHERE queue_id = " . (int)$jobID;
+		$jobRes = $dbObject->queryDB( $sql, true );
+		if ( !$jobRes || !( $jobData = $jobRes->fetch_assoc() ) ) exit( 100 );
+		$jobRes->free();
 	}
+
+	if ( $progressCount == $progressFinal && QueueProgress::hasWaiting( $dbObject, $jobID ) ) continue;
 
 	switch ( $runStatus ) {
 		case 3:
