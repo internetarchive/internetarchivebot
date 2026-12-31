@@ -64,7 +64,7 @@ class API {
 	/**
 	 * Stores the global curl handle for the bot.
 	 *
-	 * @var resource
+	 * @var CurlHandle|null
 	 * @access protected
 	 * @static
 	 * @staticvar
@@ -810,10 +810,8 @@ class API {
 		curl_setopt( self::$globalCurl_handle, CURLOPT_FOLLOWLOCATION, 0 );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_SSL_VERIFYPEER, true );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_SSL_VERIFYHOST, 2 );
-		curl_setopt( self::$globalCurl_handle, CURLOPT_SAFE_UPLOAD, true );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS );
-		@curl_setopt( self::$globalCurl_handle, CURLOPT_DNS_USE_GLOBAL_CACHE, true );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_DNS_CACHE_TIMEOUT, 60 );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1 );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_HEADERFUNCTION,
@@ -827,13 +825,6 @@ class API {
 				return $len;
 			}
 		);
-		/*
-		if( PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION >= 7.3 ) {
-			curl_setopt( self::$globalCurl_handle,
-			             CURLOPT_SSLVERSION,
-			             CURL_SSLVERSION_TLSv1_3
-			);
-		}*/
 	}
 
 	/**
@@ -6820,7 +6811,7 @@ class API {
 	 */
 	public function closeResources() {
 		$this->db->closeResource();
-		if ( is_resource( self::$globalCurl_handle ) ) curl_close( self::$globalCurl_handle );
+		// This is the only reference to the handle, so its connections are closed right here.
 		self::$globalCurl_handle = null;
 		$this->db = null;
 	}
