@@ -2518,9 +2518,10 @@ class API {
 		$data = json_decode( $data, true );
 		if ( isset( $data['parse']['text']['*'] ) && !empty( $data['parse']['text']['*'] ) ) {
 			$text = $data['parse']['text']['*'];
-			$text = preg_replace( '/\<\!\-\-(?:.|\n)*?\-\-\>/i', "", $text );
+			// Some 10,000 characters are too much for these patterns.  The result is null then, which counts as no text.
+			$text = (string)preg_replace( '/\<\!\-\-(?:.|\n)*?\-\-\>/i', "", $text );
 			$text = str_ireplace( "<div class=\"mw-parser-output\"><p>", "", $text );
-			$text = preg_replace( "/\<\/p\>(.|\n)*?\<\/div\>/i", "", $text );
+			$text = (string)preg_replace( "/\<\/p\>(.|\n)*?\<\/div\>/i", "", $text );
 			$text = trim( $text );
 			if ( substr( $text, 0, 3 ) == "<p>" && substr( $text, -4, 4 ) == "</p>" ) {
 				$text = substr( $text, 3, strlen( $text ) - 7 );
@@ -6717,7 +6718,7 @@ class API {
 		$string = str_replace( "\\n", "\n", $string );
 		foreach ( $magicwords as $magicword => $value ) {
 			if ( $magicword === 'counts' && is_array( $value ) ) continue;
-			$string = str_ireplace( "{{$magicword}}", $value, $string );
+			$string = str_ireplace( "{{$magicword}}", $value ?? "", $string );
 		}
 		$string = str_replace( "\:", "ESCAPEDCOLON", $string );
 		while ( preg_match( '/\{([^{}:]*timestamp)\:([^{}]*)\}/i', $string, $match ) ) {
@@ -6775,7 +6776,7 @@ class API {
 				foreach ( $rules as $rule ) {
 					$rule = explode( ";;", $rule );
 					if ( $rule[0] == $magicwords['timestampauto'] ) {
-						$string = str_replace( $match[0], $rule[1], $string );
+						$string = str_replace( $match[0], $rule[1] ?? "", $string );
 						break;
 					}
 				}
