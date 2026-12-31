@@ -49,14 +49,18 @@ if ( file_exists( IABOTROOT . 'deadlink.config.local.inc.php' ) ) {
 	require_once IABOTROOT . 'deadlink.config.local.inc.php';
 }
 
-// The code checks what the database functions return.  PHP would throw exceptions instead since version 8.1.
-mysqli_report( MYSQLI_REPORT_OFF );
 require_once IABOTROOT . 'Core/DB.php';
 
 if ( substr( php_uname(), 0, 7 ) == "Windows" ) {
 	$callingFile = explode( "\\", $_SERVER['SCRIPT_FILENAME'] );
 } else $callingFile = explode( "/", $_SERVER['SCRIPT_FILENAME'] );
 $callingFile = $callingFile[count( $callingFile ) - 1];
+
+$isInterface = $callingFile == "guiworker.php" || ( defined( 'USEWEBINTERFACE' ) && USEWEBINTERFACE == 1 );
+// PHP throws exceptions for database errors since version 8.1.  The web interface and its worker rely on that: an error
+// ends the page, and the worker starts again.  The bots check what the database functions return instead.
+if ( $isInterface ) mysqli_report( MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT );
+else mysqli_report( MYSQLI_REPORT_OFF );
 
 // Some scripts, like statGen.php, have already defined these.
 if ( !defined( 'HOST' ) ) define( 'HOST', $host );
@@ -215,8 +219,7 @@ if ( empty( $accessibleWikis[WIKIPEDIA]['i18nsource'] ) || empty( $accessibleWik
 	if ( !isset( $useWikiDB ) ) $useWikiDB = $accessibleWikis[WIKIPEDIA]['usewikidb'];
 	if ( $useWikiDB == 0 ) $useWikiDB = false;
 	// PHP 7.4 took every name for 0 here, so only the web interface and its worker have used the wikis' databases so far.
-	if ( $callingFile != "guiworker.php" && !( defined( 'USEWEBINTERFACE' ) && USEWEBINTERFACE == 1 ) &&
-	    (int)$useWikiDB == 0 ) $useWikiDB = false;
+	if ( !$isInterface && (int)$useWikiDB == 0 ) $useWikiDB = false;
 	$farmgroup = $accessibleWikis[WIKIPEDIA]['i18nsourcename'];
 }
 if ( !isset( $oauthKeys[$useKeys] ) ) {

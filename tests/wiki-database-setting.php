@@ -2,12 +2,13 @@
 
 // The name of a wiki database is saved for nearly every wiki, but only the web interface and its worker use it.
 $source = file_get_contents( __DIR__ . '/../app/src/Core/init.php' );
-if ( !preg_match( '/^\tif \( !isset\( \$useWikiDB \) \).*?(?=^\t\$farmgroup)/ms', $source, $match ) ) {
+if ( !preg_match( '/^\tif \( !isset\( \$useWikiDB \) \).*?(?=^\t\$farmgroup)/ms', $source, $match ) ||
+     !preg_match( '/^\$isInterface = .*$/m', $source, $match2 ) ) {
 	throw new RuntimeException( 'The setting is not read where it was' );
 }
-$read = function ( $callingFile, $setting ) use ( $match ) {
+$read = function ( $callingFile, $setting ) use ( $match, $match2 ) {
 	$accessibleWikis = [ 'testwiki' => [ 'usewikidb' => $setting ] ];
-	eval( $match[0] );
+	eval( $match2[0] . $match[0] );
 
 	return $useWikiDB;
 };

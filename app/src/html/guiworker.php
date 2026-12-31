@@ -93,7 +93,8 @@ while ( true ) {
 				$sql =
 					"SELECT @id as queue_id, @wiki as wiki, @user as queue_user, @status as queue_status, @progress as worker_finished, @total as worker_target, @stats as run_stats;";
 				$res2 = $dbObject->queryDB( $sql );
-				if ( $jobData = $res2->fetch_assoc() ) {
+				// These variables are gone if the connection was lost in the meantime.
+				if ( ( $jobData = $res2->fetch_assoc() ) && $jobData['queue_id'] ) {
 					if ( WIKIPEDIA != $jobData['wiki'] ) {
 						echo "Restarting worker... Worker is switching over to " . $jobData['wiki'] . "\n\n";
 						$argv[2] = $workerName;

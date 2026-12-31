@@ -74,9 +74,6 @@ else @define( 'SECONDARYDB', $db );
 
 @define( 'ROOTURL', "http://localhost/" );
 
-// Database errors are found by checking what the functions return.
-mysqli_report( MYSQLI_REPORT_OFF );
-
 require_once $path . 'Core/DB.php';
 
 DB::createConfigurationTable();

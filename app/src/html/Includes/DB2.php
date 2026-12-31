@@ -31,18 +31,11 @@ class DB2 {
 	protected $offloadDBConnectError = false;
 
 	public function __construct() {
-		$this->db = mysqli_init();
-		// All other mysqli functions throw an Error for an object that isn't connected, so stop here.
-		if ( !mysqli_real_connect( $this->db, HOST, USER, PASS, DB, PORT, '', ( IABOTDBSSL ?
-			MYSQLI_CLIENT_SSL : 0 )
-		) ) {
-			error_log( "ERROR " . mysqli_connect_errno() . ": " . mysqli_connect_error() . "\n" );
+		if ( !$this->connect() ) {
 			if ( !headers_sent() ) header( "HTTP/2 500 Internal Server Error", true, 500 );
 			echo "Failed to connect to the database.\nIt is vital for the operation of this interface. Exiting...";
 			exit( 10000 );
 		}
-		mysqli_autocommit( $this->db, true );
-		mysqli_set_charset( $this->db, "utf8" );
 		$this->createUserLogTable();
 		$this->createUserTable();
 		$this->createUserFlagsTable();
@@ -450,17 +443,19 @@ class DB2 {
 				}
 			}
 		}
-		$response = mysqli_query( $this->db, $query );
-		if ( $response === false && $this->isConnectionLost( $this->getError() ) ) {
+		try {
+			$response = mysqli_query( $this->db, $query );
+			$connectionLost = $response === false && $this->isConnectionLost( $this->getError() );
+		} catch ( mysqli_sql_exception $e ) {
+			// All other errors end the page, or make the worker start again.
+			if ( !$this->isConnectionLost( $e->getCode() ) ) throw $e;
+			$connectionLost = true;
+		}
+		if ( $connectionLost ) {
 			$this->reconnect();
 			$response = mysqli_query( $this->db, $query );
-			if ( $response === false ) {
-				error_log( "ERROR " . $this->getError() . ": " . $this->getError( true ) . "\n" );
-				error_log( "SQL: $query\n" );
-
-				return false;
-			}
-		} elseif ( $response === false ) {
+		}
+		if ( $response === false ) {
 			error_log( "ERROR " . $this->getError() . ": " . $this->getError( true ) . "\n" );
 			error_log( "SQL: $query\n" );
 
@@ -472,6 +467,17 @@ class DB2 {
 	}
 
 	public function executePrepared( $query, $types, $parameters ) {
+		try {
+			return $this->tryPrepared( $query, $types, $parameters );
+		} catch ( mysqli_sql_exception $e ) {
+			if ( !$this->isConnectionLost( $e->getCode() ) ) throw $e;
+			$this->reconnect();
+
+			return $this->tryPrepared( $query, $types, $parameters );
+		}
+	}
+
+	private function tryPrepared( $query, $types, $parameters ) {
 		for ( $attempt = 0; $attempt < 2; $attempt++ ) {
 			$statement = mysqli_prepare( $this->db, $query );
 			if ( $statement === false ) {
@@ -530,22 +536,33 @@ class DB2 {
 		return $error == 2006 || $error == 4031;
 	}
 
-	public function reconnect() {
-		$db = mysqli_init();
-		if ( !mysqli_real_connect( $db, HOST, USER, PASS, DB, PORT, '', ( IABOTDBSSL ?
-			MYSQLI_CLIENT_SSL : 0
-		)
-		) ) {
-			// Keep the old connection.  Queries on it fail, which gets reported and tries to connect again, while all
-			// mysqli functions throw an Error for an object that was never connected.
-			error_log( "ERROR " . mysqli_connect_errno() . ": " . mysqli_connect_error() . "\n" );
-
-			return;
+	// The web interface and its worker get an exception for a failed connection, statGen.php doesn't.
+	private function connect() {
+		$this->db = mysqli_init();
+		try {
+			$connected = mysqli_real_connect( $this->db, HOST, USER, PASS, DB, PORT, '', ( IABOTDBSSL ?
+				MYSQLI_CLIENT_SSL : 0 )
+			);
+		} catch ( mysqli_sql_exception $e ) {
+			$connected = false;
 		}
-		mysqli_close( $this->db );
-		$this->db = $db;
+		if ( !$connected ) {
+			error_log( "ERROR " . mysqli_connect_errno() . ": " . mysqli_connect_error() . "\n" );
+			// Don't keep the failed connection.  PHP 8 throws an error for every use of it.
+			$this->db = null;
+
+			return false;
+		}
 		mysqli_autocommit( $this->db, true );
 		mysqli_set_charset( $this->db, "utf8" );
+
+		return true;
+	}
+
+	public function reconnect() {
+		if ( $this->db ) mysqli_close( $this->db );
+		// Nothing works without the database.  The exception ends the page, or makes the worker start again.
+		if ( !$this->connect() ) throw new Exception( "Unable to connect to the database", 20000 );
 	}
 
 	public function getInsertID() {
@@ -557,7 +574,7 @@ class DB2 {
 	}
 
 	public function __destruct() {
-		mysqli_close( $this->db );
+		if ( $this->db ) mysqli_close( $this->db );
 		foreach ( $this->offloadedDBs as $db ) mysqli_close( $db );
 	}
 }

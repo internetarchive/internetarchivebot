@@ -446,7 +446,7 @@ class DB {
 		if ( !is_null( $data ) ) {
 			if ( $onlyCreate ) {
 				$query =
-					"INSERT INTO " . DB::quoteIdentifier( SECONDARYDB ) .
+					"INSERT IGNORE INTO " . DB::quoteIdentifier( SECONDARYDB ) .
 					".externallinks_configuration ( `config_wiki`, `config_type`, `config_key`, `config_data` ) VALUES ('" .
 					self::escape( $wiki ) . "', '" . self::escape( $role ) .
 					"', '" .
@@ -470,9 +470,8 @@ class DB {
 				"' AND `config_type` = '" . self::escape( $role ) . "' AND `config_key` = '" .
 				self::escape( $key ) . "';";
 		}
-		$res = ( self::query( $query ) || self::getError() === 1062 && $onlyCreate );
 
-		return $res;
+		return (bool)self::query( $query );
 	}
 
 	/**

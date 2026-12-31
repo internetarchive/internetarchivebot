@@ -5,6 +5,7 @@
 
 namespace SessionStorageTest;
 
+use mysqli_sql_exception;
 use RuntimeException;
 
 const SESSIONSECRET = 'secret';
@@ -25,16 +26,14 @@ class Statement {
 	public $affected_rows = 0;
 }
 
-function mysqli_report( $flags ) {
-	return true;
-}
-
 function mysqli_init() {
 	return new \stdClass();
 }
 
 function mysqli_real_connect( $connection ) {
-	return $connection->connected = !Database::$failConnection;
+	if ( Database::$failConnection ) throw new mysqli_sql_exception( 'Connection refused', 2002 );
+
+	return $connection->connected = true;
 }
 
 function connected( $connection ) {
@@ -42,14 +41,6 @@ function connected( $connection ) {
 	if ( empty( $connection->connected ) ) throw new \Error( 'mysqli object is not fully initialized' );
 
 	return true;
-}
-
-function mysqli_connect_errno() {
-	return 2002;
-}
-
-function mysqli_connect_error() {
-	return 'Connection refused';
 }
 
 function mysqli_autocommit( $connection, $mode ) {
@@ -64,14 +55,6 @@ function mysqli_query( $connection, $query ) {
 	return connected( $connection );
 }
 
-function mysqli_errno( $connection ) {
-	return connected( $connection ) ? 1105 : 0;
-}
-
-function mysqli_error( $connection ) {
-	return connected( $connection ) ? 'Made to fail' : '';
-}
-
 function mysqli_close( $connection ) {
 	connected( $connection );
 	$connection->connected = false;
@@ -81,7 +64,9 @@ function mysqli_close( $connection ) {
 
 function mysqli_prepare( $connection, $query ) {
 	connected( $connection );
-	if ( Database::$failQueries !== null && strpos( $query, Database::$failQueries ) === 0 ) return false;
+	if ( Database::$failQueries !== null && strpos( $query, Database::$failQueries ) === 0 ) {
+		throw new mysqli_sql_exception( 'Made to fail', 1105 );
+	}
 	$statement = new Statement();
 	$statement->query = $query;
 
@@ -154,7 +139,7 @@ function check( $condition, $message ) {
 	if ( !$condition ) throw new RuntimeException( $message );
 }
 
-eval( 'namespace SessionStorageTest; use SessionHandlerInterface; use SessionIdInterface; ' .
+eval( 'namespace SessionStorageTest; use mysqli_sql_exception; use SessionHandlerInterface; use SessionIdInterface; ' .
       'use SessionUpdateTimestampHandlerInterface; ?>' . file_get_contents( __DIR__ . '/../app/src/html/Includes/session.php' )
 );
 
@@ -227,6 +212,16 @@ foreach ( [ 0, 1 ] as $strict ) {
 	}
 	check( count( Database::$log ) === 3, 'A database error was not logged' );
 	check( Database::$rows[$id] === $stored, 'A session that could not be read was overwritten' );
+	Database::$failQueries = 'SELECT id';
+	check( start( $sessions, $id ) && session_id() === $id && $_SESSION === $content,
+	       'The session was lost because its ID could not be checked'
+	);
+	Database::$log = [];
+	Database::$failQueries = 'REPLACE';
+	$_SESSION['new'] = 1;
+	@session_write_close();
+	check( count( Database::$log ) === 1 && Database::$rows[$id] === $stored, 'Failing to save the session was not noticed' );
+	Database::$failQueries = null;
 	check( start( $sessions, $id ) && $_SESSION === $content, 'The session was lost with the database' );
 
 	Database::$rows['old'] = [ 'time' => 5, 'data' => '', 'session_key' => '' ];

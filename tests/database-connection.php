@@ -231,12 +231,12 @@ foreach ( $actions as $label => $action ) {
 }
 
 // A setting that's already there isn't an error if it was only meant to be created.
-foreach ( [ true, false ] as $onlyCreate ) {
-	Server::expect( [ true ], [ 1062 ] );
-	same( $onlyCreate, quietly( function () use ( $onlyCreate ) {
-		return DB::setConfiguration( 'testwiki', 'wikiconfig', 'runpage', 'disable', $onlyCreate );
-	} ), 'Duplicate setting' );
-}
+Server::expect( [ true ], [ true, 1105 ] );
+same( true, DB::setConfiguration( 'testwiki', 'wikiconfig', 'runpage', 'disable', true ), 'Setting to create' );
+same( 0, strpos( end( Server::$log ), 'INSERT IGNORE INTO' ), 'Query for a setting to create' );
+same( false, quietly( function () {
+	return DB::setConfiguration( 'testwiki', 'wikiconfig', 'runpage', 'disable' );
+} ), 'Setting that could not be saved' );
 
 // Repeating a page after an edit conflict closes the connection before the page's own turn to close it.
 Server::expect( [ true, true ], [ [] ] );
@@ -264,10 +264,11 @@ if ( strpos( Server::$log[1], "'https://archive.example/1', '1', '4', DEFAULT, '
 }
 
 // PHP throws exceptions for database errors unless it's told not to before the first connection.
-foreach ( [ 'Core/init.php', 'statGen.php', 'update.php', 'Cleanup Tools/cleanupDup.php' ] as $file ) {
+foreach ( [ 'Core/init.php' => 'DB::createConfigurationTable', 'statGen.php' => 'DB::createConfigurationTable',
+	'update.php' => 'DB::', 'Cleanup Tools/cleanupDup.php' => 'DB::' ] as $file => $firstUse ) {
 	$source = file_get_contents( __DIR__ . "/../app/src/$file" );
 	$position = strpos( $source, 'mysqli_report( MYSQLI_REPORT_OFF );' );
-	if ( $position === false || $position > strpos( $source, "Core/DB.php'" ) ) {
+	if ( $position === false || $position > strpos( $source, $firstUse ) ) {
 		throw new \RuntimeException( "$file has to turn off exceptions for database errors" );
 	}
 }

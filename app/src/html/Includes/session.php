@@ -37,8 +37,9 @@ class Session implements SessionHandlerInterface, SessionIdInterface, SessionUpd
 		@ini_set( "session.cookie_httponly", $sessionHttpOnly );
 
 		if ( $sessionUseDB !== false ) {
-			// Save the session with the functions of this class, at the latest when the script ends.
-			@session_set_save_handler( $this, true );
+			@session_set_save_handler( $this, false );
+			// Save the session as soon as the script ends, before anything else happens then
+			register_shutdown_function( 'session_write_close' );
 		}
 
 		@session_name( "IABotManagementConsole" );
@@ -116,27 +117,27 @@ class Session implements SessionHandlerInterface, SessionIdInterface, SessionUpd
 	public function open( $path, $name ): bool {
 		global $sessionDB, $sessionHost, $sessionPort, $sessionPass, $sessionUser, $sessionSSL;
 
-		// The session starts before Core/init.php is loaded.  Errors are handled here, so don't let mysqli throw them.
-		mysqli_report( MYSQLI_REPORT_OFF );
-
-		$this->sessionDBObject = mysqli_init();
-		if ( !mysqli_real_connect( $this->sessionDBObject, $sessionHost, $sessionUser, $sessionPass, $sessionDB,
-		                           $sessionPort, '', ( $sessionSSL ?
-				MYSQLI_CLIENT_SSL : 0 )
-		) ) {
-			error_log( "Session database: ERROR " . mysqli_connect_errno() . ": " . mysqli_connect_error() );
-			$this->sessionDBObject = false;
-
-			return false;
+		// PHP throws exceptions for database errors.  None of them may leave this class, because a page works without a
+		// session too.
+		$connection = mysqli_init();
+		try {
+			mysqli_real_connect( $connection, $sessionHost, $sessionUser, $sessionPass, $sessionDB, $sessionPort,
+			                     '', ( $sessionSSL ?
+					MYSQLI_CLIENT_SSL : 0 )
+			);
+			$this->sessionDBObject = $connection;
+			mysqli_autocommit( $this->sessionDBObject, true );
+			mysqli_set_charset( $this->sessionDBObject, "utf8" );
+			$this->createSessionsTable();
+		} catch ( mysqli_sql_exception $error ) {
+			return $this->logFailure( $error );
 		}
-		mysqli_autocommit( $this->sessionDBObject, true );
-		mysqli_set_charset( $this->sessionDBObject, "utf8" );
 
-		return $this->createSessionsTable();
+		return true;
 	}
 
 	protected function createSessionsTable() {
-		if ( !mysqli_query( $this->sessionDBObject, "CREATE TABLE IF NOT EXISTS externallinks_sessions (
+		mysqli_query( $this->sessionDBObject, "CREATE TABLE IF NOT EXISTS externallinks_sessions (
 								  `id` CHAR(128) NOT NULL,
 								  `set_time` CHAR(10) NOT NULL,
 								  `data` LONGBLOB NOT NULL,
@@ -144,19 +145,12 @@ class Session implements SessionHandlerInterface, SessionIdInterface, SessionUpd
 								  PRIMARY KEY (`id`),
 								  INDEX `TIME` (`set_time` ASC) )
 							"
-		)
-		) {
-			return $this->logFailure();
-		}
-
-		return true;
+		);
 	}
 
 	// PHP doesn't log what goes wrong in here, because the session is started with @.
-	private function logFailure() {
-		error_log( "Session database: ERROR " . mysqli_errno( $this->sessionDBObject ) . ": " .
-		           mysqli_error( $this->sessionDBObject )
-		);
+	private function logFailure( $error ) {
+		error_log( "Session database: ERROR " . $error->getCode() . ": " . $error->getMessage() );
 
 		return false;
 	}
@@ -177,13 +171,20 @@ class Session implements SessionHandlerInterface, SessionIdInterface, SessionUpd
 	// With session.use_strict_mode, which is on by default since PHP 8.6, PHP only continues sessions that we know, and
 	// gives everybody else a new ID.
 	public function validateId( $id ): bool {
-		$statement =
-			mysqli_prepare( $this->sessionDBObject, "SELECT id FROM externallinks_sessions WHERE id = ? LIMIT 1" );
-		if ( !$statement ) return $this->logFailure();
-		mysqli_stmt_bind_param( $statement, 's', $id );
-		if ( !mysqli_stmt_execute( $statement ) || !mysqli_stmt_store_result( $statement ) ) return $this->logFailure();
+		try {
+			$statement =
+				mysqli_prepare( $this->sessionDBObject, "SELECT id FROM externallinks_sessions WHERE id = ? LIMIT 1" );
+			mysqli_stmt_bind_param( $statement, 's', $id );
+			mysqli_stmt_execute( $statement );
+			mysqli_stmt_store_result( $statement );
 
-		return mysqli_stmt_num_rows( $statement ) == 1;
+			return mysqli_stmt_num_rows( $statement ) == 1;
+		} catch ( mysqli_sql_exception $error ) {
+			$this->logFailure( $error );
+
+			// A new ID would log the user out for good.  Without the database, read() doesn't start the session either.
+			return true;
+		}
 	}
 
 	// PHP calls this instead of write() when the data hasn't changed.  The time has to be updated all the same.
@@ -194,21 +195,22 @@ class Session implements SessionHandlerInterface, SessionIdInterface, SessionUpd
 	// Returns an empty string for a new session, and false if the session couldn't be read.  In that case PHP doesn't
 	// start the session, so what's stored isn't overwritten with an empty one.
 	public function read( $id ): string|false {
-		if ( !isset( $this->read_stmt ) ) {
-			$this->read_stmt =
-				mysqli_prepare( $this->sessionDBObject, "SELECT data FROM externallinks_sessions WHERE id = ? LIMIT 1"
-				);
-		}
-		if ( !$this->read_stmt ) return $this->logFailure();
-		mysqli_stmt_bind_param( $this->read_stmt, 's', $id );
-		if ( !mysqli_stmt_execute( $this->read_stmt ) || !mysqli_stmt_store_result( $this->read_stmt ) ) {
-			return $this->logFailure();
-		}
-		mysqli_stmt_bind_result( $this->read_stmt, $data );
-		mysqli_stmt_fetch( $this->read_stmt );
+		try {
+			if ( !isset( $this->read_stmt ) ) {
+				$this->read_stmt =
+					mysqli_prepare( $this->sessionDBObject, "SELECT data FROM externallinks_sessions WHERE id = ? LIMIT 1"
+					);
+			}
+			mysqli_stmt_bind_param( $this->read_stmt, 's', $id );
+			mysqli_stmt_execute( $this->read_stmt );
+			mysqli_stmt_store_result( $this->read_stmt );
+			mysqli_stmt_bind_result( $this->read_stmt, $data );
+			mysqli_stmt_fetch( $this->read_stmt );
 
-		$key = $this->getkey( $id );
-		if ( $key === false ) return false;
+			$key = $this->getkey( $id );
+		} catch ( mysqli_sql_exception $error ) {
+			return $this->logFailure( $error );
+		}
 		$data = $this->decrypt( $data ?? '', $key );
 
 		return $data;
@@ -221,11 +223,9 @@ class Session implements SessionHandlerInterface, SessionIdInterface, SessionUpd
 				                "SELECT session_key FROM externallinks_sessions WHERE id = ? LIMIT 1"
 				);
 		}
-		if ( !$this->key_stmt ) return $this->logFailure();
 		mysqli_stmt_bind_param( $this->key_stmt, 's', $id );
-		if ( !mysqli_stmt_execute( $this->key_stmt ) || !mysqli_stmt_store_result( $this->key_stmt ) ) {
-			return $this->logFailure();
-		}
+		mysqli_stmt_execute( $this->key_stmt );
+		mysqli_stmt_store_result( $this->key_stmt );
 		if ( $this->key_stmt->num_rows == 1 ) {
 			mysqli_stmt_bind_result( $this->key_stmt, $key );
 			mysqli_stmt_fetch( $this->key_stmt );
@@ -254,23 +254,25 @@ class Session implements SessionHandlerInterface, SessionIdInterface, SessionUpd
 	}
 
 	public function write( $id, $data ): bool {
-		// Get unique key
-		$key = $this->getkey( $id );
-		if ( $key === false ) return false;
-		// Encrypt the data
-		$data = $this->encrypt( $data, $key );
+		try {
+			// Get unique key
+			$key = $this->getkey( $id );
+			// Encrypt the data
+			$data = $this->encrypt( $data, $key );
 
-		$time = time();
+			$time = time();
 
-		if ( !isset( $this->w_stmt ) ) {
-			$this->w_stmt = mysqli_prepare( $this->sessionDBObject,
-			                                "REPLACE INTO externallinks_sessions (id, set_time, data, session_key) VALUES (?, ?, ?, ?)"
-			);
+			if ( !isset( $this->w_stmt ) ) {
+				$this->w_stmt = mysqli_prepare( $this->sessionDBObject,
+				                                "REPLACE INTO externallinks_sessions (id, set_time, data, session_key) VALUES (?, ?, ?, ?)"
+				);
+			}
+
+			mysqli_stmt_bind_param( $this->w_stmt, 'siss', $id, $time, $data, $this->sessionRawKey );
+			mysqli_stmt_execute( $this->w_stmt );
+		} catch ( mysqli_sql_exception $error ) {
+			return $this->logFailure( $error );
 		}
-
-		if ( !$this->w_stmt ) return $this->logFailure();
-		mysqli_stmt_bind_param( $this->w_stmt, 'siss', $id, $time, $data, $this->sessionRawKey );
-		if ( !mysqli_stmt_execute( $this->w_stmt ) ) return $this->logFailure();
 
 		return true;
 	}
@@ -287,27 +289,33 @@ class Session implements SessionHandlerInterface, SessionIdInterface, SessionUpd
 	}
 
 	public function destroy( $id ): bool {
-		if ( !isset( $this->delete_stmt ) ) {
-			$this->delete_stmt =
-				mysqli_prepare( $this->sessionDBObject, "DELETE FROM externallinks_sessions WHERE id = ?" );
+		try {
+			if ( !isset( $this->delete_stmt ) ) {
+				$this->delete_stmt =
+					mysqli_prepare( $this->sessionDBObject, "DELETE FROM externallinks_sessions WHERE id = ?" );
+			}
+			mysqli_stmt_bind_param( $this->delete_stmt, 's', $id );
+			mysqli_stmt_execute( $this->delete_stmt );
+		} catch ( mysqli_sql_exception $error ) {
+			return $this->logFailure( $error );
 		}
-		if ( !$this->delete_stmt ) return $this->logFailure();
-		mysqli_stmt_bind_param( $this->delete_stmt, 's', $id );
-		if ( !mysqli_stmt_execute( $this->delete_stmt ) ) return $this->logFailure();
 
 		return true;
 	}
 
 	public function gc( $max ): int|false {
-		if ( !isset( $this->gc_stmt ) ) {
-			$this->gc_stmt =
-				mysqli_prepare( $this->sessionDBObject, "DELETE FROM externallinks_sessions WHERE set_time < ?" );
-		}
 		$old = time() - $max;
-		if ( !$this->gc_stmt ) return $this->logFailure();
-		mysqli_stmt_bind_param( $this->gc_stmt, 's', $old );
-		if ( !mysqli_stmt_execute( $this->gc_stmt ) ) return $this->logFailure();
+		try {
+			if ( !isset( $this->gc_stmt ) ) {
+				$this->gc_stmt =
+					mysqli_prepare( $this->sessionDBObject, "DELETE FROM externallinks_sessions WHERE set_time < ?" );
+			}
+			mysqli_stmt_bind_param( $this->gc_stmt, 's', $old );
+			mysqli_stmt_execute( $this->gc_stmt );
 
-		return mysqli_stmt_affected_rows( $this->gc_stmt );
+			return mysqli_stmt_affected_rows( $this->gc_stmt );
+		} catch ( mysqli_sql_exception $error ) {
+			return $this->logFailure( $error );
+		}
 	}
 }
