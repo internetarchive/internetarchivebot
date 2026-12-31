@@ -316,7 +316,8 @@ class CiteMap {
 	protected function buildMap( $mapString = "" ) {
 		if ( !$this->useTemplateData && in_array( $this, self::$mapObjects ) ) $this->useTemplateData = true;
 
-		if ( $this->informalName != "__GLOBAL__" )
+		// A template named 0 is never a citation: {{0}} pads numbers on many wikis.  Leave it without data, so it stays disabled.
+		if ( $this->informalName !== 0 && $this->informalName != "__GLOBAL__" )
 			$data = API::getTemplateData( [ $this->informalName ] )[$this->informalName];
 		else $data = false;
 
@@ -1873,7 +1874,7 @@ class CiteMap {
 		// if( !$this->isGlobal() ) $this->isRedirectOnWiki();
 
 		if ( $this->disabled && !$this->disabledByUser &&
-		    $this->informalName != '__GLOBAL__' ) {
+		    $this->informalName !== 0 && $this->informalName != '__GLOBAL__' ) {
 			self::unregisterMapObject( $this->informalName );
 		}
 
