@@ -40,6 +40,13 @@ if ( $sessionSecure === true && isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) &&
 	exit( 0 );
 }
 
+// Older versions can't read the next file.
+if ( PHP_VERSION_ID < 80400 ) {
+	echo "ERROR: Minimum requirements for correct operation is PHP 8.4.  You are running " . PHP_VERSION .
+	     ", which will not run correctly.\n";
+	exit( 1 );
+}
+
 require_once 'Includes/session.php';
 
 $sessionObject = new Session();
