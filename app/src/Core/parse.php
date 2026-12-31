@@ -1364,7 +1364,10 @@ class Parser {
 
 		if ( $text === false ) {
 			$pageText = $this->commObject->content;
-		} else $pageText = $text;
+		} else {
+			// The text of a hidden revision is null.  It has no links.
+			$pageText = (string)$text;
+		}
 
 		if ( IAVERBOSE ) {
 			if ( $text ) {
