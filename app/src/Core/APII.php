@@ -4235,7 +4235,8 @@ class API {
 			self::isHostOf( $parts['host'], "waybackmachine.org" )
 		) {
 			$resolvedData = self::resolveWaybackURL( $url );
-			if ( isset( $resolvedData['archive_time'] ) && $resolvedData['archive_time'] == "x" ) {
+			// A time of 0, from a link with 19700101000000, is as unknown as "x".
+			if ( isset( $resolvedData['archive_time'] ) && in_array( $resolvedData['archive_time'], [ "x", 0 ], true ) ) {
 				$data['iarchive_url'] = $resolvedData['archive_url'];
 				$data['invalid_archive'] = true;
 			}
@@ -4705,7 +4706,8 @@ class API {
 	public static function to10( $num, $b = 62 ) {
 		$base = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 		$limit = strlen( $num );
-		$res = strpos( $base, $num[0] );
+		// An empty string gives false.  Since PHP 8.0 strpos() would find it at position 0.
+		$res = $limit > 0 ? strpos( $base, $num[0] ) : false;
 		for ( $i = 1; $i < $limit; $i++ ) {
 			$res = $b * $res + strpos( $base, $num[$i] );
 		}
@@ -4733,7 +4735,7 @@ class API {
 			if ( $digits !== '' && (string)$num !== $digits ) return '';
 		} elseif ( is_float( $num ) ) {
 			// The generator also passes whole numbers returned by floor().
-			if ( !is_finite( $num ) || $num < 0 || (float)(int)$num !== $num ) return '';
+			if ( !is_finite( $num ) || $num < 0 || $num >= PHP_INT_MAX || (float)(int)$num !== $num ) return '';
 			$num = (int)$num;
 		}
 		if ( !is_int( $num ) || $num < 0 ) return '';
