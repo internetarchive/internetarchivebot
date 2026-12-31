@@ -1059,6 +1059,8 @@ class Parser {
 	 * @return string The edited text
 	 */
 	protected function replaceSourceText( $search, $replace, $offset, $newText ) {
+		// Without a source string there is nothing to replace.  PHP 8 would find an empty string anywhere.
+		if ( $search === "" ) return $newText;
 		$shift = 0;
 		foreach ( $this->sourceReplacements as $replacement ) {
 			if ( $replacement['offset'] < $offset ) $shift += $replacement['delta'];
@@ -3332,10 +3334,9 @@ class Parser {
 	 * @author    Maximilian Doerr (Cyberpower678)
 	 */
 	protected function analyzeRemainder( &$returnArray, &$remainder ) {
-		try {
-			if ( @strpos( $returnArray['link_string'], $remainder ) !== false ) $returnArray['remainder_inline'] = true;
-		} catch ( ValueError $e ) {
-
+		// An empty remainder isn't part of the source.  PHP 8 would find it at the start of any text.
+		if ( $remainder !== "" && strpos( $returnArray['link_string'], $remainder ) !== false ) {
+			$returnArray['remainder_inline'] = true;
 		}
 
 		// If there's an archive tag, then...
