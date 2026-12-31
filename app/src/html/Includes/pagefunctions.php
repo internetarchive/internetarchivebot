@@ -670,7 +670,7 @@ function loadUserPage( $returnLoader = false ) {
 }
 
 function loadBotQueue( &$jsonOutAPI = false ) {
-	global $mainHTML, $userObject, $dbObject, $loadedArguments, $oauthObject, $locales;
+	global $mainHTML, $userObject, $dbObject, $loadedArguments, $oauthObject;
 	if ( !validatePermission( "viewbotqueue", false ) ) {
 		loadPermissionError( "viewbotqueue", $jsonOutAPI );
 
@@ -778,15 +778,13 @@ function loadBotQueue( &$jsonOutAPI = false ) {
 					$statusHTML .= "info";
 				}
 				$statusHTML .= "\" role=\"progressbar\" aria-valuenow=\"";
-				$locale = setlocale( LC_ALL, "0" );
-				setlocale( LC_ALL, $locales['en'] );
 				$statusHTML .= $result['worker_finished'] / $result['worker_target'] * 100;
 				$statusHTML .= "\" aria-valuemin=\"0\" aria-valuemax=\"100\" style=\"width: ";
-				$statusHTML .= $percentage = $result['worker_finished'] / $result['worker_target'] * 100;
-				setlocale( LC_ALL, $locale );
+				$statusHTML .= $result['worker_finished'] / $result['worker_target'] * 100;
+				// Multiply first, so that round() gets the exact value: 23 / 160 * 100 is slightly less than 14.375.
 				$statusHTML .= "%\"><span id=\"progressbartext" . $result['queue_id'] .
 					"\">{$result['worker_finished']}/{$result['worker_target']} (" .
-					round( $percentage, 2 ) . "%)</span></div>
+					round( $result['worker_finished'] * 100 / $result['worker_target'], 2 ) . "%)</span></div>
       </div>";
 			} elseif ( $result['queue_status'] == 4 ) {
 				$statusHTML .= "{{{suspended}}}";
@@ -2908,7 +2906,7 @@ function loadBotQueuer() {
 }
 
 function loadJobViewer( &$jsonOutAPI = false ) {
-	global $mainHTML, $userObject, $loadedArguments, $dbObject, $locales, $accessibleWikis;
+	global $mainHTML, $userObject, $loadedArguments, $dbObject, $accessibleWikis;
 	if ( $jsonOutAPI === false ) {
 		$bodyHTML = new HTMLLoader( "jobview", $userObject->getLanguage() );
 		$bodyHTML->loadWikisi18n();
@@ -3010,21 +3008,18 @@ function loadJobViewer( &$jsonOutAPI = false ) {
 						$statusHTML .= "info progress-bar-striped active";
 					}
 					$statusHTML .= "\" role=\"progressbar\" aria-valuenow=\"";
-					$locale = setlocale( LC_ALL, "0" );
-					setlocale( LC_ALL, $locales['en'] );
 					$statusHTML .= $percentage = $result['worker_finished'] / $result['worker_target'] * 100;
 					$statusHTML .= "\" aria-valuemin=\"0\" aria-valuemax=\"100\" style=\"width: ";
 					$statusHTML .= $percentage;
-					setlocale( LC_ALL, $locale );
+					// Multiply first, so that round() gets the exact value: 23 / 160 * 100 is slightly less than 14.375.
+					$roundedPercentage = round( $result['worker_finished'] * 100 / $result['worker_target'], 2 );
 					$statusHTML .= "%\"><span id=\"progressbartext\">{$result['worker_finished']}/{$result['worker_target']} (" .
-						round( $percentage, 2 ) . "%)</span></div>
+						$roundedPercentage . "%)</span></div>
       </div>";
-					setlocale( LC_ALL, $locales['en'] );
 					$jsonOut['style'] = "width: $percentage%";
 					$jsonOut['aria-valuenow'] = $percentage;
-					setlocale( LC_ALL, $locale );
 					$jsonOut['progresstext'] =
-						"{$result['worker_finished']}/{$result['worker_target']} (" . round( $percentage, 2 ) . "%)";
+						"{$result['worker_finished']}/{$result['worker_target']} (" . $roundedPercentage . "%)";
 					$bodyHTML->assignElement( "bqprogress", $statusHTML );
 					$pagesSQL = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_botqueuepages WHERE `queue_id` = '{$result['queue_id']}';";
 					$pagesRes = $dbObject->queryDB( $pagesSQL );
