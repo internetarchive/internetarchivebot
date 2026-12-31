@@ -172,6 +172,36 @@ class Parser {
 	 *
 	 */
 	public function analyzePage( &$modifiedLinks = [], $webRequest = false, &$editError = false ) {
+		$parser = $this;
+		$original = $this->commObject;
+		$retry = null;
+		for ( $attempt = 1; ; $attempt++ ) {
+			$editError = false;
+			try {
+				if ( $attempt > 1 ) {
+					$apiClass = APIICLASS;
+					$retry = new $apiClass( $original->page, $original->pageid, $original->config );
+					$parserClass = PARSERCLASS;
+					$parser = new $parserClass( $retry );
+				}
+				$result = $parser->analyzeAttempt( $modifiedLinks, $webRequest, $editError );
+			} finally {
+				// The caller owns the original connection.
+				if ( $retry !== null ) $retry->closeResources();
+				$parser = $retry = null;
+			}
+			if ( $result !== null ) return $result;
+			if ( $attempt >= 3 ) {
+				$modifiedLinks = [];
+				return [ 'linksanalyzed' => 0, 'linksarchived' => 0, 'linksrescued' => 0,
+				         'linkstagged' => 0, 'pagemodified' => false, 'waybacksadded' => 0,
+				         'othersadded' => 0, 'revid' => false ];
+			}
+		}
+	}
+
+	// Only a confirmed edit conflict returns null. A web timeout returns false.
+	protected function analyzeAttempt( &$modifiedLinks, $webRequest, &$editError ) {
 		if ( DEBUG === false || LIMITEDRUN === true ) {
 			DB::setCheckpoint( [
 				                   'checkpoint' => serialize( [
@@ -875,18 +905,7 @@ class Parser {
 					           true, false, "", $editError, [], $this->commObject->pageid,
 					           $this->commObject->contentRevisionID
 					);
-				if ( strpos( $editError, "editconflict" ) !== false ) {
-					$tmp = APIICLASS;
-					$commObject =
-						new $tmp( $this->commObject->page, $this->commObject->pageid, $this->commObject->config );
-					$tmp = PARSERCLASS;
-					$parser = new $tmp( $commObject );
-					$stats = $parser->analyzePage();
-					$commObject->closeResources();
-					$parser = $commObject = null;
-
-					return $stats;
-				}
+				if ( $revid === false && strpos( (string)$editError, "editconflict:" ) === 0 ) return null;
 			} else $magicwords['logstatus'] = "posted";
 			if ( isset( $revid ) ) {
 				$magicwords['diff'] = str_replace( "api.php", "index.php", API ) . "?diff=prev&oldid=$revid";
