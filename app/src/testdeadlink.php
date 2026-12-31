@@ -86,7 +86,7 @@ die( $out );
 
 function json_prepare_array( $dat ) {
 	if ( is_string( $dat ) )
-		return Encoding::toUTF8( $dat );
+		return convertToUTF8( $dat );
 	if ( !is_array( $dat ) )
 		return $dat;
 	$ret = [];
@@ -94,6 +94,22 @@ function json_prepare_array( $dat ) {
 		$ret[$i] = json_prepare_array( $d );
 
 	return $ret;
+}
+
+// Characters that are UTF-8 already stay as they are.  Every other byte is taken for Windows-1252.
+function convertToUTF8( $text ) {
+	return preg_replace_callback(
+		'/[\xC0-\xDF][\x80-\xBF]|[\xE0-\xEF][\x80-\xBF]{2}|[\xF0-\xF7][\x80-\xBF]{3}|[\x80-\xFF]/',
+		function ( $match ) {
+			if ( strlen( $match[0] ) > 1 ) return $match[0];
+			// Windows-1252 doesn't use these five.
+			if ( strpos( "\x81\x8D\x8F\x90\x9D", $match[0] ) !== false ) {
+				return mb_convert_encoding( $match[0], 'UTF-8', 'ISO-8859-1' );
+			}
+
+			return mb_convert_encoding( $match[0], 'UTF-8', 'Windows-1252' );
+		}, $text
+	);
 }
 
 function dieAuthError() {
