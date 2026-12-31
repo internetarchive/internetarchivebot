@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # Show everything PHP has to say, so that outdated calls come to light.
 PHP_OPTIONS = ["-d", "error_reporting=-1", "-d", "display_errors=1"]
-DEPRECATED = re.compile(rb"^(?:PHP )?Deprecated: ", re.MULTILINE)
+DEPRECATED = re.compile(rb"^(?:PHP |\[[^]\n]*\] PHP )?Deprecated: ", re.MULTILINE)
 
 
 def positive_seconds(value):
@@ -36,10 +36,16 @@ def kill_test_group(process):
 
 
 def run_test(php, path, timeout, options=()):
-    with tempfile.TemporaryFile() as output:
+    with tempfile.TemporaryFile() as output, tempfile.NamedTemporaryFile() as log:
+        if options:
+            # Tests can collect what they print, but messages still get into PHP's log.
+            options = (*options, "-d", "log_errors=1", "-d", f"error_log={log.name}")
         error = run_process([php, *options, str(path)], timeout, output)
         output.seek(0)
         printed = output.read()
+        logged = log.read()
+    if DEPRECATED.search(logged) and not DEPRECATED.search(printed):
+        printed += logged
     sys.stdout.buffer.write(printed)
     sys.stdout.flush()
     if error is None and DEPRECATED.search(printed):

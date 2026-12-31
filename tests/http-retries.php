@@ -11,8 +11,6 @@ $accessibleWikis = [ WIKIPEDIA => [ 'i18nsource' => $localizationAPI ] ];
 $retryDelay = new ReflectionMethod( API::class, 'retryDelay' );
 $requestRetryTimeLimit = new ReflectionMethod( API::class, 'requestRetryTimeLimit' );
 $requestWithRetries = new ReflectionMethod( API::class, 'requestWithRetries' );
-if ( PHP_VERSION_ID < 80100 ) {
-}
 
 $checks = 0;
 
