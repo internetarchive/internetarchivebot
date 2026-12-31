@@ -4120,7 +4120,13 @@ class API {
 	 */
 	public static function isArchive( $url, &$data, $force = false ) {
 		$seen = [];
-		return self::resolveArchiveChain( $url, $data, $force, $seen );
+		if ( $data !== false ) return self::resolveArchiveChain( $url, $data, $force, $seen );
+		// PHP is about to stop turning false into an array when something is added to it.
+		$found = [];
+		if ( !self::resolveArchiveChain( $url, $found, $force, $seen ) ) return false;
+		$data = $found;
+
+		return true;
 	}
 
 	private static function resolveArchiveChain( $url, &$data, $force, &$seen ) {
