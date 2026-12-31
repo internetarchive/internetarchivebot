@@ -203,6 +203,16 @@ if ( $versionSupport['currentVersion'] < '2.0.9' ) {
 	];
 }
 
+// The profiler is gone, and nothing else uses its table.
+$queries[] = [
+	'sql'              => [
+		"drop table if exists " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_profiledata;"
+	],
+	'allowable_errors' => [ [] ],
+	'local_tables'     => false,
+	'message'          => "Removing the profiler's table"
+];
+
 foreach ( $queries as $query ) {
 	if ( isset( $query['setVersion'] ) ) {
 		DB::setConfiguration( 'global', 'versionData', 'updaterVersion', $query['setVersion'] );

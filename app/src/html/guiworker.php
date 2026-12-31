@@ -300,7 +300,6 @@ while ( true ) {
 			exit( 4 );
 		}
 
-		API::enableProfiling();
 		$tmp = APIICLASS;
 		$commObject = new $tmp( $tpage['title'], $pageID, $config );
 		$tmp = PARSERCLASS;
@@ -308,7 +307,6 @@ while ( true ) {
 		$stats = $parser->analyzePage();
 		$commObject->closeResources();
 		$parser = $commObject = null;
-		API::disableProfiling( $pageID, $tpage['title'] );
 
 		$page['status'] = "complete";
 

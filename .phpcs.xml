@@ -58,6 +58,4 @@
 	<arg name="encoding" value="UTF-8" />
 	<exclude-pattern type="relative">^vendor/*</exclude-pattern>
 	<exclude-pattern type="relative">^tools/lint/vendor/*</exclude-pattern>
-	<!-- Third-party profiler code bundled with the web interface -->
-	<exclude-pattern type="relative">^app/src/html/Includes/xhprof/*</exclude-pattern>
 </ruleset>

@@ -134,14 +134,14 @@ $typeCast = [
 	'taskname'      => 'string', 'disableEdits' => 'bool', 'userAgent' => 'string', 'enableAPILogging' => 'bool',
 	'expectedValue' => 'string', 'decodeFunction' => 'string', 'enableMail' => 'bool',
 	'to'            => 'string', 'from' => 'string', 'useCIDservers' => 'bool', 'cidServers' => 'array',
-	'cidAuthCode'   => 'string', 'enableProfiling' => 'bool', 'defaultWiki' => 'string',
+	'cidAuthCode'   => 'string', 'defaultWiki' => 'string',
 	'autoFPReport'  => 'bool', 'guifrom' => 'string', 'guidomainroot' => 'string', 'disableInterface' => 'bool',
 	'cidUserAgent'  => 'string', 'availabilityThrottle' => 'int'
 ];
 
 unset( $disableEdits, $userAgent, $apiURL, $oauthURL, $taskname, $nobots, $enableAPILogging, $apiCall,
 	$expectedValue, $decodeFunction, $enableMail, $to, $from, $useCIDservers, $cidServers, $cidAuthCode,
-	$enableProfiling, $accessibleWikis, $defaultWiki, $autoFPReport, $guifrom, $guidomainroot, $disableInterface, $availabilityThrottle
+	$accessibleWikis, $defaultWiki, $autoFPReport, $guifrom, $guidomainroot, $disableInterface, $availabilityThrottle
 );
 
 foreach ( $typeCast as $variable => $type ) {
@@ -373,7 +373,6 @@ if ( $autoFPReport === true ) {
 	require_once PUBLICHTML . "Includes/HTMLLoader.php";
 	require_once PUBLICHTML . "Includes/actionfunctions.php";
 }
-require_once PUBLICHTML . 'Includes/xhprof/display/xhprof.php';
 
 @define( 'RUNPAGE', $runpage );
 @define( 'EXPECTEDRETURN', $expectedValue );
@@ -416,7 +415,6 @@ if ( USEWIKIDB !== false ) {
 @define( 'CIDAUTHCODE', $cidAuthCode );
 @define( 'CIDUSERAGENT', $cidUserAgent );
 @define( 'AUTOFPREPORT', $autoFPReport );
-@define( 'PROFILINGENABLED', $enableProfiling );
 if ( $availabilityThrottle === 0 ) {
 	@define( 'THROTTLECDXREQUESTS', false );
 } else @define( 'THROTTLECDXREQUESTS', $availabilityThrottle );

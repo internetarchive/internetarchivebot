@@ -31,7 +31,7 @@ IABot's functions are in several different classes, based on the functions they 
 
 IABot requires the following to run:
 
-* PHP 8.4 or higher with intl, curl, mbstring, mysqli, mysqlnd, pcntl, xml, and tideways/xhprof (optional)
+* PHP 8.4 or higher with intl, curl, mbstring, mysqli, mysqlnd, pcntl, and xml
 * A tor package from HomeBrew, apt, or some other package handler
 * A SQL database (latest MariaDB recommended)
 * [Composer](https://getcomposer.org/)
@@ -101,7 +101,6 @@ In case you can't import the `first-time.sql` database or prefer to perform a ma
   - Set *Web application email to send from* to your email
   - Set *Complete root URL of this web application* to the URL served by your local webserver
   - Set *Use additional servers to validate if a link is dead* to "No"
-  - Set *Enable performance profiling* to "No"
   - Set *Default wiki to load* to `testwiki`
   - Set *Enable automatic false positive reporting* to "No"
   - Set *Internet Archive Availability requests throttle* to 0

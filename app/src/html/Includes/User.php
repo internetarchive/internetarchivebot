@@ -60,7 +60,6 @@ class User {
 		'unblockme',
 		'viewbotqueue',
 		'viewfpreviewpage',
-		'viewmetricspage',
 		'viewwikiconfig',
 		'whitelistdomains',
 		'whitelisturls'

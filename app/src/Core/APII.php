@@ -100,16 +100,6 @@ class API {
 	protected static $lastEditCaptcha = null;
 
 	/**
-	 * A flag that determines if the profiler is enabled.
-	 *
-	 * @var resource
-	 * @access protected
-	 * @static
-	 * @staticvar
-	 */
-	protected static $profiling_enabled = false;
-
-	/**
 	 * Stores cached data on users
 	 *
 	 * @var array
@@ -2819,77 +2809,6 @@ class API {
 		$returnArray = json_decode( $data, true );
 
 		return $returnArray;
-	}
-
-	/**
-	 * Enables system profiling
-	 *
-	 * @access    public
-	 * @static
-	 * @author    Maximilian Doerr (Cyberpower678)
-	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
-	 */
-	public static function enableProfiling() {
-		if ( PROFILINGENABLED === true && self::$profiling_enabled === false ) {
-			$options = [
-				'ignored_functions' => [ 'API::disableProfiling', 'API::enableProfiling' ]
-			];
-			if ( function_exists( "xhprof_enable" ) ) {
-				xhprof_enable( 6, $options );
-				self::$profiling_enabled = true;
-			} elseif ( function_exists( "tideways_xhprof_enable" ) ) {
-				tideways_xhprof_enable( 6, $options );
-				self::$profiling_enabled = true;
-			} else echo "Error: Profiling functions are not available!\n";
-		}
-	}
-
-	/**
-	 * Disables system profiling and saves result
-	 *
-	 * @access    public
-	 * @static
-	 * @author    Maximilian Doerr (Cyberpower678)
-	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
-	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
-	 */
-	public static function disableProfiling( $pageid, $title ) {
-		if ( self::$profiling_enabled === true ) {
-			$xhprof_object = new XHProfRuns_Default();
-			if ( function_exists( "xhprof_disable" ) ) {
-				$xhprof_data = xhprof_disable();
-				self::$profiling_enabled = false;
-			} elseif ( function_exists( "tideways_xhprof_disable" ) ) {
-				$xhprof_data = tideways_xhprof_disable();
-				self::$profiling_enabled = false;
-			} else echo "Error: Something is wrong with the installed profile modules!\n";
-			if ( !empty( $xhprof_data ) ) {
-				$inclusiveData = xhprof_compute_inclusive_times( $xhprof_data );
-				$runTime = $inclusiveData['main()']['wt'];
-				if ( $runTime > 5000000 ) {
-					$ignoreFunctions = [
-						'Wikimedia\DeadlinkChecker\CheckIfDead::areLinksDead',
-						'Wikimedia\DeadlinkChecker\CheckIfDead::performFullRequest', 'API::runCIDServer'
-					];
-					foreach ( $ignoreFunctions as $function ) {
-						if ( isset( $inclusiveData[$function]['wt'] ) ) $runTime -= $inclusiveData[$function]['wt'];
-					}
-					if ( isset( $inclusiveData['curl_exec'] ) &&
-						$inclusiveData['curl_exec']['ct'] <= 10 ) {
-						$runTime -= $inclusiveData['curl_exec']['wt'];
-					}
-					if ( $runTime > 5000000 ) {
-						$xhprof_object->save_run( $xhprof_data,
-							"botworker-" .
-							WIKIPEDIA . "-" .
-							$pageid . "-" .
-							$title
-						);
-					}
-				}
-			}
-		}
 	}
 
 	/**

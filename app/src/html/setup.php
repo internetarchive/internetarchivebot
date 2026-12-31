@@ -100,7 +100,7 @@ $typeCast1 = [
 	'enableAPILogging' => 'bool',
 	'expectedValue'    => 'string', 'decodeFunction' => 'string', 'enableMail' => 'bool',
 	'to'               => 'string', 'from' => 'string', 'useCIDservers' => 'bool', 'cidServers' => 'string',
-	'cidAuthCode'      => 'string', 'enableProfiling' => 'bool', 'defaultWiki' => 'string',
+	'cidAuthCode'      => 'string', 'defaultWiki' => 'string',
 	'autoFPReport'     => 'bool', 'guifrom' => 'string', 'guidomainroot' => 'string',
 	'disableInterface' => 'bool', 'availabilityThrottle' => 'int'
 ];
@@ -202,7 +202,6 @@ if ( isset( $_POST['action'] ) && $_POST['action'] == "submitvalues" ) {
 					case "enableAPILogging":
 					case "useCIDservers":
 					case "enableMail":
-					case "enableProfiling":
 					case "autoFPReport":
 					case "availabilityThrottle":
 						if ( !isset( $_POST[$key] ) ) {
@@ -342,11 +341,6 @@ if ( $toLoad == 1 ) {
 	}
 	if ( isset( $_POST['cidServers'] ) ) $bodyHTML->assignElement( "cidServers", HTMLLoader::escapeHTML( $_POST['cidServers'], ENT_QUOTES ) );
 	if ( isset( $_POST['cidAuthCode'] ) ) $bodyHTML->assignElement( "cidAuthCode", HTMLLoader::escapeHTML( $_POST['cidAuthCode'], ENT_QUOTES ) );
-	if ( isset( $_POST['enableProfiling'] ) ) {
-		if ( $_POST['enableProfiling'] == 1 ) {
-			$bodyHTML->assignElement( "enableProfiling1", "checked" );
-		} else $bodyHTML->assignElement( "enableProfiling0", "checked" );
-	}
 	if ( isset( $_POST['defaultWiki'] ) ) $bodyHTML->assignElement( "defaultWiki", HTMLLoader::escapeHTML( $_POST['defaultWiki'], ENT_QUOTES ) );
 	if ( isset( $_POST['availabilityThrottle'] ) ) $bodyHTML->assignElement( "availabilityThrottle",
 	                                                                        HTMLLoader::escapeHTML( $_POST['availabilityThrottle'], ENT_QUOTES )

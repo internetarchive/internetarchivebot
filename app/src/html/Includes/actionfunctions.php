@@ -2334,7 +2334,6 @@ function analyzePage( &$jsonOut = false ) {
 	}
 
 	API::escapeTags( $config );
-	API::enableProfiling();
 
 	$tmp = APIICLASS;
 	$commObject = new $tmp( $page['title'], $page['pageid'], $config );
@@ -2345,8 +2344,6 @@ function analyzePage( &$jsonOut = false ) {
 	$parser = $commObject = null;
 	// An answer that wasn't used, because no edit was made, isn't kept for later.
 	API::$captchaAnswer = null;
-
-	API::disableProfiling( $page['pageid'], $page['title'] );
 
 	if ( isset( $locales[$userObject->getLanguage()] ) ) setlocale( LC_ALL, $locales[$userObject->getLanguage()] );
 
@@ -2717,7 +2714,7 @@ function changeConfiguration() {
 			'enableAPILogging' => 'bool',
 			'expectedValue'    => 'string', 'decodeFunction' => 'string', 'enableMail' => 'bool',
 			'to'               => 'string', 'from' => 'string', 'useCIDservers' => 'bool', 'cidServers' => 'string',
-			'cidAuthCode'      => 'string', 'enableProfiling' => 'bool', 'defaultWiki' => 'string',
+			'cidAuthCode'      => 'string', 'defaultWiki' => 'string',
 			'autoFPReport'     => 'bool', 'guifrom' => 'string', 'guidomainroot' => 'string',
 			'disableInterface' => 'bool', 'availabilityThrottle' => 'int'
 		];
@@ -2760,7 +2757,6 @@ function changeConfiguration() {
 					case "enableAPILogging":
 					case "useCIDservers":
 					case "enableMail":
-					case "enableProfiling":
 					case "autoFPReport":
 						if ( !isset( $loadedArguments[$key] ) ) {
 							$mainHTML->setMessageBox( "danger", "{{{missingdataheader}}}",

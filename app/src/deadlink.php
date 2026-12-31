@@ -253,7 +253,6 @@ while ( true ) {
 			}
 			$pagesAnalyzed++;
 			$runpagecount++;
-			API::enableProfiling();
 			$tmp = APIICLASS;
 			$commObject =
 				new $tmp( $tpage['title'], $tpage['pageid'], $config,
@@ -266,7 +265,6 @@ while ( true ) {
 			$stats = $parser->analyzePage();
 			$commObject->closeResources();
 			$parser = $commObject = null;
-			API::disableProfiling( $tpage['pageid'], $tpage['title'] );
 			if ( $stats['pagemodified'] === true ) $pagesModified++;
 			$linksAnalyzed += $stats['linksanalyzed'];
 			$linksArchived += $stats['linksarchived'];

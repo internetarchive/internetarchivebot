@@ -268,9 +268,6 @@ if ( isset( $loadedArguments['page'] ) ) {
 				case "userpreferences":
 					loadUserPreferences();
 					break;
-				case "performancemetrics":
-					loadXHProfData();
-					break;
 				case "wikiconfig":
 					loadConfigWiki( false );
 					break;
@@ -299,7 +296,6 @@ if ( isset( $loadedArguments['page'] ) ) {
 			case "metabotqueue":
 			case "user":
 			case "userpreferences":
-			case "performancemetrics":
 			case "wikiconfig":
 			case "systemconfig":
 				loadLoginNeededPage();
