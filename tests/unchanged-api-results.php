@@ -54,6 +54,12 @@ date_default_timezone_set( 'UTC' );
 // In UTF-8 locales macOS counts parts of Greek letters as control characters, and parse_url() replaces those.
 setlocale( LC_CTYPE, 'C' );
 
+// Dates that PHP 7 couldn't read
+foreach ( [ '2012-12-30' => gmmktime( 0, 0, 0, 12, 30, 2012 ), '2012-12-30-123456' => false, '20121230-12:34:56' => false,
+	'2013-322' => false, 'soon' => false ] as $date => $expected ) {
+	checkResult( "Archive time $date", $expected, API::parseArchiveTime( $date ) );
+}
+
 // A time right after the date is no time zone offset.
 $time = gmmktime( 12, 34, 56, 12, 30, 2012 );
 foreach ( [ '2012.12.30-123456', '2012-12-30-123456', '20121230123456' ] as $date ) {

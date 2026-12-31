@@ -4378,17 +4378,18 @@ class API {
 	}
 
 	/**
-	 * Read the date in an archive URL, except when a time follows it directly, as in 2012-12-30-123456.
-	 * PHP 7 couldn't read these, newer versions take the time for a time zone offset with seconds.
+	 * Read the date in an archive URL or template, except for two forms that PHP 7 couldn't read: a date that a time
+	 * follows directly, as in 2012-12-30-123456, which newer versions take for a time zone offset with seconds, and a year
+	 * with the number of a day.
 	 *
-	 * @param string $time The date as the URL gives it
+	 * @param string $time The date as it's written there
 	 *
-	 * @access    protected
+	 * @access    public
 	 * @static
 	 * @return int|false The timestamp, or false if it can't be read
 	 */
-	protected static function parseArchiveTime( $time ) {
-		return preg_match( '/[+-]\d\d:?\d\d:?\d\d$/', $time ) ? false : strtotime( $time );
+	public static function parseArchiveTime( $time ) {
+		return preg_match( '/[+-]\d\d:?\d\d:?\d\d$|^\d{4}-\d{3}$/', $time ) ? false : strtotime( $time );
 	}
 
 	/**

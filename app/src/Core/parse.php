@@ -3435,7 +3435,7 @@ class Parser {
 														);
 													if ( $decodedTimestamp === false || is_null( $decodedTimestamp ) ) {
 														$decodedTimestamp =
-															strtotime( $returnArray['archive_template']['parameters'][$archiveMap['params'][$paramIndex]]
+															API::parseArchiveTime( $returnArray['archive_template']['parameters'][$archiveMap['params'][$paramIndex]]
 															);
 														if ( $decodedTimestamp === false ) break 2;
 														$returnArray['archive_type'] = 'invalid';

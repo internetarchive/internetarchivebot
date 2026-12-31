@@ -11,6 +11,10 @@ class API {
 
 		return false;
 	}
+
+	public static function parseArchiveTime( $time ) {
+		return $time === '2012-12-30-123456' ? false : strtotime( $time );
+	}
 }
 
 class DataGenerator {
@@ -20,7 +24,11 @@ class DataGenerator {
 	}
 
 	public static function strptime( $date, $format ) {
-		return strtotime( $date );
+		return $format === 'fits nothing' ? false : strtotime( $date );
+	}
+
+	public static function strftime( $format, $time ) {
+		return gmdate( 'YmdHis', $time );
 	}
 
 	public static function strptimetoepoch( $time ) {
@@ -47,12 +55,14 @@ class CiteMap {
 }
 
 class ArchiveMapStub {
+	public static $date = [ 'index' => 1, 'type' => 'microepoch' ];
+
 	public function getMap() {
 		return [
 			'params' => [ 'url', 'date' ],
 			'data' => [ [ 'mapto' => [ 0 ] ], [ 'mapto' => [ 1 ] ] ],
 			'services' => [ '@wayback' => [
-				'url' => [ 0 ], 'archive_date' => [ [ 'index' => 1, 'type' => 'microepoch' ] ]
+				'url' => [ 0 ], 'archive_date' => [ self::$date ]
 			] ]
 		];
 	}
@@ -133,6 +143,15 @@ foreach ( [ '{{wayback|url=' . $url . '|date=soon}}', '{{wayback|url=' . $url . 
 	expectParserValue( $archive, 'x invalid', "{$details['archive_url']} {$details['archive_type']}" );
 }
 
+// A date in another form is read the way PHP 7 did.
+ArchiveMapStub::$date = [ 'index' => 1, 'type' => 'timestamp', 'format' => 'fits nothing' ];
+foreach ( [ '30 December 2012' => '20121230000000', '2012-12-30-123456' => '' ] as $date => $expected ) {
+	API::$archiveURL = null;
+	$parser->remainder( $url, "{{wayback|url=$url|date=$date}}" );
+	expectParserValue( "archive date $date", $expected ? "https://web.archive.org/web/$expected/$url" : null, API::$archiveURL );
+}
+
+ArchiveMapStub::$date = [ 'index' => 1, 'type' => 'microepoch' ];
 expectParserValue( 'no parameters', [], $parser->remainder( $url, '{{wayback}}' )['archive_template']['parameters'] );
 
 // Single quotes in an archive template stay encoded.
