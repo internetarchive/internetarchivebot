@@ -89,7 +89,7 @@ require_once $fixtures . '/Core/init.php';
 $oldPath = set_include_path( $fixtures );
 $log = tempnam( sys_get_temp_dir(), 'iab-worker-' );
 $oldLog = ini_set( 'error_log', $log );
-$oldLocale = setlocale( LC_ALL, 0 );
+$oldLocale = setlocale( LC_ALL, '0' );
 try {
 	$fresh = [ 'return' => [], 'pages' => false ];
 	$batches = [ 'missing' => '', 'empty' => serialize( [ 'return' => [], 'pages' => [] ] ),

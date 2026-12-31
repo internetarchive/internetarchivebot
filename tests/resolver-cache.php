@@ -9,7 +9,6 @@ class DB {
 }
 
 $method = new ReflectionMethod( API::class, 'acceptResolverURL' );
-$method->setAccessible( true );
 $seen = [];
 $url = 'https://example.org/';
 if ( !$method->invokeArgs( null, [ $url, &$seen ] ) || $method->invokeArgs( null, [ $url, &$seen ] ) ||

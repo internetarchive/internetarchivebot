@@ -24,7 +24,7 @@ class RunnerTest(unittest.TestCase):
         # Use Python as the interpreter so the runner's own tests do not
         # depend on installing PHP or the bot's dependencies.
         return subprocess.run(
-            [sys.executable, str(RUNNER), "--php", php,
+            [sys.executable, str(RUNNER), "--php", php, "--no-php-options",
              "--test-dir", str(self.tests), "--timeout", "1", *args],
             cwd=self.tests, capture_output=True, text=True, timeout=15,
         )
@@ -51,6 +51,15 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("a.php: FAILED (exit 7)", result.stdout)
         self.assertIn("b.php: PASS", result.stdout)
         self.assertIn("1 passed, 1 failed, 2 total", result.stdout)
+
+    def test_outdated_call_is_failure(self):
+        self.add_test("a.php", "print('\\nDeprecated: Function strftime() is deprecated')")
+        self.add_test("b.php", "print('Not Deprecated: just text')")
+        result = self.run_tests()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("a.php: FAILED (uses something outdated)", result.stdout)
+        self.assertIn("Function strftime() is deprecated", result.stdout)
+        self.assertIn("b.php: PASS", result.stdout)
 
     def test_signal_is_failure(self):
         self.add_test("signal.php", "import os, signal\nos.kill(os.getpid(), signal.SIGTERM)")

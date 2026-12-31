@@ -4,12 +4,18 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# Show everything PHP has to say, so that outdated calls come to light.
+PHP_OPTIONS = ["-d", "error_reporting=-1", "-d", "display_errors=1"]
+DEPRECATED = re.compile(rb"^(?:PHP )?Deprecated: ", re.MULTILINE)
 
 
 def positive_seconds(value):
@@ -29,11 +35,25 @@ def kill_test_group(process):
     process.wait()
 
 
-def run_test(php, path, timeout):
+def run_test(php, path, timeout, options=()):
+    with tempfile.TemporaryFile() as output:
+        error = run_process([php, *options, str(path)], timeout, output)
+        output.seek(0)
+        printed = output.read()
+    sys.stdout.buffer.write(printed)
+    sys.stdout.flush()
+    if error is None and DEPRECATED.search(printed):
+        return "FAILED (uses something outdated)"
+    return error
+
+
+def run_process(command, timeout, output):
     with subprocess.Popen(
-        [php, str(path)],
+        command,
         cwd=ROOT,
         stdin=subprocess.DEVNULL,
+        stdout=output,
+        stderr=subprocess.STDOUT,
         start_new_session=True,
     ) as process:
         try:
@@ -55,6 +75,9 @@ def run_test(php, path, timeout):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--php", default="php", help="PHP executable")
+    parser.add_argument("--no-php-options", dest="options", action="store_const",
+                        const=[], default=PHP_OPTIONS,
+                        help="do not turn on the display of all PHP errors")
     parser.add_argument("--test-dir", type=Path, default=ROOT / "tests")
     parser.add_argument("--timeout", type=positive_seconds, default=30,
                         help="wall-clock seconds per test (default: 30)")
@@ -76,7 +99,7 @@ def main():
     for path in tests:
         print(f"Running {path.name}", flush=True)
         try:
-            error = run_test(php, path, args.timeout)
+            error = run_test(php, path, args.timeout, args.options)
         except OSError as exc:
             error = f"FAILED (could not start test: {exc})"
         if error:

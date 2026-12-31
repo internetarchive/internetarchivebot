@@ -29,7 +29,6 @@ try {
 	define( 'TESTMODE', false );
 	define( 'IAVERBOSE', false );
 	$db = new ReflectionProperty( DB::class, 'db' );
-	$db->setAccessible( true );
 	$db->setValue( null, $connection );
 
 	DB::createAvailabilityRequestQueue();

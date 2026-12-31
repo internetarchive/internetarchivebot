@@ -74,7 +74,6 @@ function runWait( $name, $ids, $events, $expected, $expectedTime, $initialCount 
 		$applyEvent( $time );
 	};
 	$method = new ReflectionMethod( API::class, 'waitForAvailability' );
-	$method->setAccessible( true );
 	$rows = $method->invoke( null, $ids, $clock, $pause );
 	expectSame( $expected, $rows, "$name: retained terminal rows" );
 	expectSame( $expectedTime, $time, "$name: elapsed seconds" );
@@ -192,7 +191,6 @@ expectSame( [ [ 4 ] ], DB::$polls, 'duplicate IDs are deduplicated' );
 
 // Exercise the actual queued API path without using cURL or the network.
 $curl = new ReflectionProperty( API::class, 'globalCurl_handle' );
-$curl->setAccessible( true );
 $curl->setValue( null, new stdClass() );
 DB::reset();
 DB::$inserts = [ 'bad' => false, 'zero' => 0, 'string-zero' => '0' ];

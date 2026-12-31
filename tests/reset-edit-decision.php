@@ -22,7 +22,6 @@ foreach ( [ $parser, new FalsePositives( $comm, null ) ] as $checker ) {
 }
 
 $method = new ReflectionMethod( Parser::class, 'discardProposedEdit' );
-$method->setAccessible( true );
 $modified = [ '1:0' => [ 'type' => 'fix' ], '1:1' => [ 'type' => 'tagged' ],
 	'1:2' => [ 'type' => 'tagged' ] ];
 $stats = [ 'rescued' => 1, 'tagged' => 2, 'archived' => 0 ];

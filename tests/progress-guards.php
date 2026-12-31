@@ -3,7 +3,6 @@
 require_once __DIR__ . '/../app/src/Core/APII.php';
 
 $next = new ReflectionMethod( API::class, 'advanceContinuation' );
-$next->setAccessible( true );
 $resume = [];
 $seen = [];
 foreach ( [ 'first', 'second', 'first' ] as $index => $value ) {
@@ -129,7 +128,6 @@ if ( !extension_loaded( 'mysqli' ) && !extension_loaded( 'curl' ) ) {
 
 function progressSetStatic( $class, $name, $value ) {
 	$property = new ReflectionProperty( $class, $name );
-	$property->setAccessible( true );
 	$property->setValue( null, $value );
 }
 
@@ -186,7 +184,6 @@ progressCheck( false, API::getAllArticles( 10, [] ), 'failed listing' );
 progressCheck( [], $httpReplies, 'listing request consumed' );
 
 $query = new ReflectionMethod( DB::class, 'query' );
-$query->setAccessible( true );
 $gone = [ false, 2006, 'connection lost' ];
 $failed = [ false, 1064, 'query failed' ];
 $success = [ true, 0, '' ];
