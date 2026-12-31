@@ -18,6 +18,7 @@ if ( file_exists( IABOTROOT . 'deadlink.config.local.inc.php' ) ) {
 // The code checks what the database functions return.  PHP would throw exceptions instead since version 8.1.
 mysqli_report( MYSQLI_REPORT_OFF );
 require_once IABOTROOT . 'Core/DB.php';
+require_once IABOTROOT . 'Core/DBResHandler.php';
 
 if ( substr( php_uname(), 0, 7 ) == "Windows" ) {
 	$callingFile = explode( "\\", $_SERVER['SCRIPT_FILENAME'] );
