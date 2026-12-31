@@ -391,7 +391,7 @@ class API {
 						$revisionIDs[$pageData['pageid']] = $pageData['revisions'][0]['revid'] ?? false;
 						if ( isset( $pageData['revisions'][0]['slots']['main']['*'] ) )
 							$returnArray[$pageData['pageid']] = $pageData['revisions'][0]['slots']['main']['*'];
-						elseif ( strpos( $parseData['warnings']['result']['*'], "truncated" ) === false )
+						elseif ( strpos( $parseData['warnings']['result']['*'] ?? '', "truncated" ) === false )
 							$returnArray[$pageData['pageid']] = false;
 						if ( !empty( $returnArray[$pageData['pageid']] ) ||
 							empty( $parseData['warnings']['result']['*'] ) ||
@@ -615,7 +615,7 @@ class API {
 	private static function makeHTTPRequest( $url, $query = [], $usePOST = false, $useOAuth = true, $keys = [],
 		$headers = [], $metricsArray = false, $maxAttempts = 0
 	) {
-		return self::requestWithRetries(
+		$data = self::requestWithRetries(
 			static function ( $attemptMetrics, $backoff, &$delay ) use ( $url, $query, $usePOST, $useOAuth, $keys, $headers ) {
 				return self::requestOnce( $url, $query, $usePOST, $useOAuth, $keys, $headers, $attemptMetrics, $backoff,
 					$delay
@@ -628,6 +628,9 @@ class API {
 			},
 			self::requestRetryTimeLimit( $url )
 		);
+
+		// Callers hand the answer to json_decode() or preg_match(), and PHP is about to refuse null there.
+		return $data ?? false;
 	}
 
 	private static function requestRetryTimeLimit( $url ) {
