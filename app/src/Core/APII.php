@@ -2831,12 +2831,6 @@ class API {
 			} elseif ( function_exists( "tideways_xhprof_enable" ) ) {
 				tideways_xhprof_enable( 6, $options );
 				self::$profiling_enabled = true;
-			} elseif ( function_exists( "tideways_enable" ) ) {
-				tideways_enable( 6, $options );
-				self::$profiling_enabled = true;
-			} elseif ( function_exists( "uprofiler_enable" ) ) {
-				uprofiler_enable( 6, $options );
-				self::$profiling_enabled = true;
 			} else echo "Error: Profiling functions are not available!\n";
 		}
 	}
@@ -2858,12 +2852,6 @@ class API {
 				self::$profiling_enabled = false;
 			} elseif ( function_exists( "tideways_xhprof_disable" ) ) {
 				$xhprof_data = tideways_xhprof_disable();
-				self::$profiling_enabled = false;
-			} elseif ( function_exists( "tideways_disable" ) ) {
-				$xhprof_data = tideways_disable();
-				self::$profiling_enabled = false;
-			} elseif ( function_exists( "uprofiler_disable" ) ) {
-				$xhprof_data = uprofiler_disable();
 				self::$profiling_enabled = false;
 			} else echo "Error: Something is wrong with the installed profile modules!\n";
 			if ( !empty( $xhprof_data ) ) {
