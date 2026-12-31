@@ -10,7 +10,6 @@
   "require": {
     "php": ">=8.4",
     "wikimedia/deadlinkchecker": "1.9.x-dev",
-    "neitanod/forceutf8": "dev-master",
     "wikimedia/utfnormal": "^5.0",
     "php-http/curl-client": "^2.2",
     "sentry/sdk": "^4.0",

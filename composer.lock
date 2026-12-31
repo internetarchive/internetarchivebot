@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "26972465c4d42d765cd1151a30732c47",
+    "content-hash": "eb01c88993ed2307b077c50bb67e6566",
     "packages": [
         {
             "name": "clue/stream-filter",
@@ -593,49 +593,6 @@
             },
             "time": "2025-03-19T14:43:43+00:00",
             "published-time": "2025-03-19T14:50:06+00:00"
-        },
-        {
-            "name": "neitanod/forceutf8",
-            "version": "dev-master",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/neitanod/forceutf8.git",
-                "reference": "c1fbe70bfb5ad41b8ec5785056b0e308b40d4831"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/neitanod/forceutf8/zipball/c1fbe70bfb5ad41b8ec5785056b0e308b40d4831",
-                "reference": "c1fbe70bfb5ad41b8ec5785056b0e308b40d4831",
-                "shasum": ""
-            },
-            "require": {
-                "php": ">=5.3.0"
-            },
-            "default-branch": true,
-            "type": "library",
-            "autoload": {
-                "psr-0": {
-                    "ForceUTF8\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "BSD-3-Clause"
-            ],
-            "authors": [
-                {
-                    "name": "Sebastián Grignoli",
-                    "email": "grignoli@gmail.com"
-                }
-            ],
-            "description": "PHP Class Encoding featuring popular Encoding::toUTF8() function --formerly known as forceUTF8()-- that fixes mixed encoded strings.",
-            "homepage": "https://github.com/neitanod/forceutf8",
-            "support": {
-                "issues": "https://github.com/neitanod/forceutf8/issues",
-                "source": "https://github.com/neitanod/forceutf8/tree/v2.0.4"
-            },
-            "time": "2019-12-10T14:09:14+00:00",
-            "published-time": "2025-09-11T06:54:50+00:00"
         },
         {
             "name": "php-http/client-common",
@@ -1760,26 +1717,26 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/wikimedia/DeadlinkChecker.git",
-                "reference": "dcd3ed25eabf62f946fc9eb4f9f448b596bdad8c"
+                "reference": "44ef5e92f3eb53c5a7180acd0292e41d0acb98fe"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/wikimedia/DeadlinkChecker/zipball/dcd3ed25eabf62f946fc9eb4f9f448b596bdad8c",
-                "reference": "dcd3ed25eabf62f946fc9eb4f9f448b596bdad8c",
+                "url": "https://api.github.com/repos/wikimedia/DeadlinkChecker/zipball/44ef5e92f3eb53c5a7180acd0292e41d0acb98fe",
+                "reference": "44ef5e92f3eb53c5a7180acd0292e41d0acb98fe",
                 "shasum": ""
             },
             "require": {
                 "ext-curl": "*",
                 "ext-intl": "*",
-                "lib-curl": ">=7.43.0",
-                "php": ">=7.3.0"
+                "lib-curl": ">=7.73.0",
+                "php": ">=8.4"
             },
             "replace": {
                 "niharika29/deadlinkchecker": "*"
             },
             "require-dev": {
-                "mediawiki/mediawiki-codesniffer": "v39.0.0",
-                "phpunit/phpunit": "^9.6"
+                "mediawiki/mediawiki-codesniffer": "52.0.2",
+                "phpunit/phpunit": "^13.5"
             },
             "type": "library",
             "autoload": {
@@ -1826,7 +1783,7 @@
                 "source": "https://github.com/wikimedia/DeadlinkChecker/tree/v1.9",
                 "issues": "https://github.com/wikimedia/DeadlinkChecker/issues"
             },
-            "time": "2026-12-31T03:53:58+00:00"
+            "time": "2026-12-31T19:14:31+00:00"
         },
         {
             "name": "wikimedia/language-data",
@@ -1966,7 +1923,6 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "neitanod/forceutf8": 20,
         "wikimedia/deadlinkchecker": 20
     },
     "prefer-stable": false,
