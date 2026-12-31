@@ -2268,8 +2268,8 @@ class Parser {
 							} else {
 								if ( !$moveStart ) {
 									try {
-										$tOffset2 = @strpos( $pageText, $bracketItem[1],
-										                     max( $tOffset, $tOffset2 ) + strlen( $bracketItem[1] )
+										$tOffset2 = strpos( $pageText, $bracketItem[1],
+										                    max( $tOffset, $tOffset2 ) + strlen( $bracketItem[1] )
 										);
 									} catch ( ValueError $e ) {
 										$tOffset2 = false;
