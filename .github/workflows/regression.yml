@@ -29,6 +29,21 @@ jobs:
       - name: Test the regression runner
         run: python3 tools/lint/test-run-php-tests.py
 
+      - name: Read DeadlinkChecker revision from composer.lock
+        id: checker
+        run: |
+          ref=$(jq -er '.packages[] | select(.name == "wikimedia/deadlinkchecker") | .source.reference' composer.lock)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Check out DeadlinkChecker for the integration test
+        uses: actions/checkout@v7
+        with:
+          repository: wikimedia/DeadlinkChecker
+          ref: ${{ steps.checker.outputs.ref }}
+          path: .ci/DeadlinkChecker
+          persist-credentials: false
+
       - name: Start the runner's MySQL server
         env:
           MYSQL_PWD: root
@@ -40,6 +55,7 @@ jobs:
 
       - name: Execute PHP regression tests
         env:
+          DEADLINKCHECKER_ROOT: ${{ github.workspace }}/.ci/DeadlinkChecker
           IABOT_TEST_MYSQL_USER: root
           IABOT_TEST_MYSQL_PASSWORD: root
         run: |
