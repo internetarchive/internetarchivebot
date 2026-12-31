@@ -151,21 +151,13 @@ class DB {
 				if ( empty( self::$checkPoint ) ) {
 					# Look for legacy crash files and port them
 					if ( file_exists( IAPROGRESS . "runfiles/" . WIKIPEDIA . UNIQUEID ) ) $checkpoint =
-						mysqli_escape_string( self::$db,
-						                      file_get_contents( IAPROGRESS . "runfiles/" . WIKIPEDIA . UNIQUEID )
-						);
+						self::escape( file_get_contents( IAPROGRESS . "runfiles/" . WIKIPEDIA . UNIQUEID ) );
 					else $checkpoint = "";
 					if ( file_exists( IAPROGRESS . "runfiles/" . WIKIPEDIA . UNIQUEID . "c" ) ) $c =
-						mysqli_escape_string( self::$db,
-						                      file_get_contents( IAPROGRESS . "runfiles/" . WIKIPEDIA . UNIQUEID . "c" )
-						);
+						self::escape( file_get_contents( IAPROGRESS . "runfiles/" . WIKIPEDIA . UNIQUEID . "c" ) );
 					else $c = "";
 					if ( file_exists( IAPROGRESS . "runfiles/" . WIKIPEDIA . UNIQUEID . "stats" ) ) $stats =
-						mysqli_escape_string( self::$db,
-						                      file_get_contents( IAPROGRESS . "runfiles/" . WIKIPEDIA . UNIQUEID .
-						                                         "stats"
-						                      )
-						);
+						self::escape( file_get_contents( IAPROGRESS . "runfiles/" . WIKIPEDIA . UNIQUEID . "stats" ) );
 					else $stats = "";
 					if ( empty( UNIQUEID ) ) $query =
 						"INSERT INTO " . DB::quoteIdentifier( SECONDARYDB ) .
@@ -242,7 +234,7 @@ class DB {
 		$checkpoint = self::getCheckpoint();
 		$query = "UPDATE " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_checkpoints SET";
 		foreach ( $data as $key => $value ) {
-			$query .= " `$key`='" . mysqli_escape_string( self::$db, $value ) . "'";
+			$query .= " `$key`='" . self::escape( $value ) . "'";
 		}
 		$query .= " WHERE checkpoint_id = {$checkpoint['checkpoint_id']};";
 		if ( self::query( $query ) ) {
@@ -264,6 +256,7 @@ class DB {
 	 * @return mixed The result
 	 */
 	private static function query( $query, $multi = false, $dbNoSelect = false ) {
+		$response = false;
 		if ( !( self::$db instanceof mysqli ) ) self::connectDB( $dbNoSelect );
 		if ( TESTMODE ) {
 			$executeQuery = !preg_match( '/(?:UPDATE|INSERT|REPLACE|DELETE)/i', $query );
@@ -283,7 +276,7 @@ class DB {
 			} else {
 				$response = mysqli_query( self::$db, $query );
 			}
-			if ( $response === false && self::getError() == 2006 ) {
+			if ( $response === false && self::isConnectionLost( self::getError() ) ) {
 				self::reconnect();
 				$response = mysqli_query( self::$db, $query );
 			}
@@ -310,7 +303,7 @@ class DB {
 		for ( $attempt = 0; $attempt < 2; $attempt++ ) {
 			$statement = mysqli_prepare( self::$db, $query );
 			if ( $statement === false ) {
-				if ( $attempt == 0 && self::getError() == 2006 ) {
+				if ( $attempt == 0 && self::isConnectionLost( self::getError() ) ) {
 					self::reconnect();
 					continue;
 				}
@@ -341,7 +334,7 @@ class DB {
 			$error = mysqli_stmt_errno( $statement );
 			$errorText = mysqli_stmt_error( $statement );
 			mysqli_stmt_close( $statement );
-			if ( $attempt == 0 && $error == 2006 ) {
+			if ( $attempt == 0 && self::isConnectionLost( $error ) ) {
 				self::reconnect();
 				continue;
 			}
@@ -356,14 +349,8 @@ class DB {
 
 	private static function connectDB( $noDBSelect = false ) {
 		if ( !( self::$db instanceof mysqli ) ) {
-			self::$db = mysqli_init();
-			mysqli_real_connect( self::$db, HOST, USER, PASS, '', PORT, '', ( IABOTDBSSL ?
-				MYSQLI_CLIENT_SSL : 0 )
-			);
+			self::openConnection( '' );
 			if ( $noDBSelect === false ) mysqli_select_db( self::$db, DB );
-		}
-		if ( !self::$db ) {
-			throw new Exception( "Unable to connect to the database", 20000 );
 		}
 		mysqli_autocommit( self::$db, true );
 		mysqli_set_charset( self::$db, "utf8" );
@@ -377,14 +364,33 @@ class DB {
 
 	private static function reconnect() {
 		if ( self::$db instanceof mysqli ) mysqli_close( self::$db );
+		self::openConnection( DB );
+		mysqli_autocommit( self::$db, true );
+	}
+
+	// Nothing may run without the database.  The exception ends the program.
+	private static function openConnection( $database ) {
 		self::$db = mysqli_init();
-		mysqli_real_connect( self::$db, HOST, USER, PASS, DB, PORT, '', ( IABOTDBSSL ?
+		$connected = mysqli_real_connect( self::$db, HOST, USER, PASS, $database, PORT, '', ( IABOTDBSSL ?
 			MYSQLI_CLIENT_SSL : 0 )
 		);
-		if ( !self::$db ) {
+		if ( !$connected ) {
+			// Don't keep the failed connection.  PHP 8 throws an error for every use of it.
+			self::$db = null;
 			throw new Exception( "Unable to connect to the database", 20000 );
 		}
-		mysqli_autocommit( self::$db, true );
+	}
+
+	// MySQL 8.0.24 and newer call a connection that timed out 4031.  MariaDB and older versions call it 2006.
+	private static function isConnectionLost( $error ) {
+		return $error == 2006 || $error == 4031;
+	}
+
+	// Escaping needs a connection, and there is none after closeResource().
+	private static function escape( $text ) {
+		if ( !( self::$db instanceof mysqli ) ) self::connectDB();
+
+		return mysqli_escape_string( self::$db, (string)$text );
 	}
 
 	/**
@@ -404,9 +410,9 @@ class DB {
 	public static function getConfiguration( $wiki, $role, $key = false ) {
 		$returnArray = [];
 		$query = "SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_configuration WHERE `config_wiki` = '" .
-		         mysqli_escape_string( self::$db, $wiki ) . "' AND `config_type` = '" .
-		         mysqli_escape_string( self::$db, $role ) . "'";
-		if ( $key !== false ) $query .= " AND `config_key` = '" . mysqli_escape_string( self::$db, $key ) . "'";
+		         self::escape( $wiki ) . "' AND `config_type` = '" .
+		         self::escape( $role ) . "'";
+		if ( $key !== false ) $query .= " AND `config_key` = '" . self::escape( $key ) . "'";
 		$query .= " ORDER BY `config_id` ASC;";
 		if ( !( $res = self::query( $query ) ) ) {
 			throw new Exception( "Unable to retrieve configuration", 40 );
@@ -442,27 +448,27 @@ class DB {
 				$query =
 					"INSERT INTO " . DB::quoteIdentifier( SECONDARYDB ) .
 					".externallinks_configuration ( `config_wiki`, `config_type`, `config_key`, `config_data` ) VALUES ('" .
-					mysqli_escape_string( self::$db, $wiki ) . "', '" . mysqli_escape_string( self::$db, $role ) .
+					self::escape( $wiki ) . "', '" . self::escape( $role ) .
 					"', '" .
-					mysqli_escape_string( self::$db, $key ) . "', '" .
-					mysqli_escape_string( self::$db, serialize( $data ) ) .
+					self::escape( $key ) . "', '" .
+					self::escape( serialize( $data ) ) .
 					"');";
 			} else {
 				$query =
 					"REPLACE INTO " . DB::quoteIdentifier( SECONDARYDB ) .
 					".externallinks_configuration ( `config_wiki`, `config_type`, `config_key`, `config_data` ) VALUES ('" .
-					mysqli_escape_string( self::$db, $wiki ) . "', '" . mysqli_escape_string( self::$db, $role ) .
+					self::escape( $wiki ) . "', '" . self::escape( $role ) .
 					"', '" .
-					mysqli_escape_string( self::$db, $key ) . "', '" .
-					mysqli_escape_string( self::$db, serialize( $data ) ) .
+					self::escape( $key ) . "', '" .
+					self::escape( serialize( $data ) ) .
 					"');";
 			}
 		} else {
 			$query =
 				"DELETE FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_configuration WHERE `config_wiki` = '" .
-				mysqli_escape_string( self::$db, $wiki ) .
-				"' AND `config_type` = '" . mysqli_escape_string( self::$db, $role ) . "' AND `config_key` = '" .
-				mysqli_escape_string( self::$db, $key ) . "';";
+				self::escape( $wiki ) .
+				"' AND `config_type` = '" . self::escape( $role ) . "' AND `config_key` = '" .
+				self::escape( $key ) . "';";
 		}
 		$res = ( self::query( $query ) || self::getError() === 1062 && $onlyCreate );
 
@@ -486,8 +492,8 @@ class DB {
 		$query =
 			"INSERT INTO " . DB::quoteIdentifier( SECONDARYDB ) .
 			".externallinks_editfaillog (`wiki`, `worker_id`, `page_title`, `attempted_text`, `failure_reason`) VALUES ('" .
-			WIKIPEDIA . "', '" . UNIQUEID . "', '" . mysqli_escape_string( self::$db, $title ) . "', '" .
-			mysqli_escape_string( self::$db, $text ) . "', '" . mysqli_escape_string( self::$db, $failReason ) . "');";
+			WIKIPEDIA . "', '" . UNIQUEID . "', '" . self::escape( $title ) . "', '" .
+			self::escape( $text ) . "', '" . self::escape( $failReason ) . "');";
 		if ( !self::query( $query ) ) {
 			echo "ERROR: Failed to post edit error to DB.\n";
 
@@ -512,19 +518,19 @@ class DB {
 		$return = false;
 		if ( $normalizedURL === false ) {
 			$sql = "SELECT * FROM " . DB::quoteIdentifier( DB ) . ".externallinks_archives WHERE `short_form_url` = '" .
-			       mysqli_escape_string( self::$db, $url ) . "';";
+			       self::escape( $url ) . "';";
 			$res = self::query( $sql );
-			if ( $res ) {
+			if ( $res instanceof mysqli_result ) {
 				while ( $result = mysqli_fetch_assoc( $res ) ) {
 					$return = $result['normalized_url'];
 				}
+				mysqli_free_result( $res );
 			}
-			mysqli_free_result( $res );
 		} else {
 			if ( empty( $normalizedURL ) ) return false;
 			$sql = "REPLACE INTO " . DB::quoteIdentifier( DB ) . ".externallinks_archives (`short_form_url`, `normalized_url`) VALUES ('" .
-			       mysqli_escape_string( self::$db, $url ) . "', '" .
-			       mysqli_escape_string( self::$db, $normalizedURL ) . "')";
+			       self::escape( $url ) . "', '" .
+			       self::escape( $normalizedURL ) . "')";
 			$return = self::query( $sql );
 		}
 
@@ -1221,7 +1227,7 @@ class DB {
 		}
 		if ( !is_null( $data ) ) {
 			$column = $terminal ? "r.response_data" : "response_data";
-			$sql .= ", $column = '" . mysqli_escape_string( self::$db, serialize( $data ) ) . "'";
+			$sql .= ", $column = '" . self::escape( serialize( $data ) ) . "'";
 		}
 		$sql .= $terminal ? " WHERE r.request_id = $requestID AND r.request_status = 0;" :
 		        " WHERE request_id = $requestID;";
@@ -1254,10 +1260,7 @@ class DB {
 	public static function addAvailabilityRequest( $post ) {
 		if ( empty( $post ) ) return false;
 		$sql = "INSERT INTO " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_availability_requests (`payload`) VALUES ('" .
-		       mysqli_escape_string(
-			       self::$db,
-			       $post
-		       ) . "');";
+		       self::escape( $post ) . "');";
 		if ( self::query( $sql ) ) {
 			return mysqli_insert_id( self::$db );
 		} else return false;
@@ -1411,12 +1414,12 @@ class DB {
 	public function logScanResults( $urlID, $isDead, $ip, $hostname, $httpCode, $curlInfo, $error = '' ) {
 		$urlID = (int)$urlID;
 		$scannedDead = is_null( $isDead ) ? 2 : (int)(bool)$isDead;
-		$hostname = mysqli_escape_string( self::$db, (string)$hostname );
-		$ip = mysqli_escape_string( self::$db, (string)$ip );
+		$hostname = self::escape( (string)$hostname );
+		$ip = self::escape( (string)$ip );
 		$httpCode = is_null( $httpCode ) ? 0 : (int)$httpCode;
 		$reportedError = empty( $error ) ?
-			"NULL" : "'" . mysqli_escape_string( self::$db, (string)$error ) . "'";
-		$requestData = mysqli_escape_string( self::$db, serialize( $curlInfo ) );
+			"NULL" : "'" . self::escape( (string)$error ) . "'";
+		$requestData = self::escape( serialize( $curlInfo ) );
 		$sql =
 			"INSERT INTO " . DB::quoteIdentifier( SECONDARYDB ) .
 			".externallinks_scan_log (`url_id`,`scanned_dead`,`host_machine`,`external_ip`,`reported_code`,`reported_error`,`request_data`) VALUES ( $urlID,$scannedDead, '$hostname', '$ip', $httpCode, $reportedError, '$requestData' );";
@@ -1448,8 +1451,8 @@ class DB {
 		if ( !empty( $this->dbValues ) ) {
 			foreach ( $this->dbValues as $id => $values ) {
 				if ( !self::canStoreURL( $values['url'] ?? null ) ) continue;
-				$url = mysqli_escape_string( self::$db, $values['url'] );
-				$domain = mysqli_escape_string( self::$db, parse_url( $values['url'], PHP_URL_HOST ) );
+				$url = self::escape( $values['url'] );
+				$domain = self::escape( parse_url( $values['url'], PHP_URL_HOST ) );
 				$values = $this->sanitizeValues( $values );
 				// Aggregate all the entries of page that do not yet exist on the local table.
 				if ( isset( $values['createlocal'] ) ) {
@@ -1692,7 +1695,7 @@ class DB {
 		foreach ( $this->dbValues as $tid => $values ) {
 			foreach ( $values as $id => $value ) {
 				if ( $id == "url_id" || $id == "paywall_id" ) continue;
-				if ( !array_key_exists( $id, $this->odbValues[$tid] ) || $this->odbValues[$tid][$id] != $value ) {
+				if ( !array_key_exists( $id, $this->odbValues[$tid] ?? [] ) || $this->odbValues[$tid][$id] != $value ) {
 					switch ( $id ) {
 						case "notified":
 							if ( !isset( $this->dbValues[$tid]['createlocal'] ) ) {
@@ -1731,10 +1734,12 @@ class DB {
 		$returnArray = [];
 		foreach ( $values as $id => $value ) {
 			if ( !is_null( $value ) && ( $id != "access_time" && $id != "archive_time" && $id != "last_deadCheck" ) ) {
-				$returnArray[mysqli_escape_string( self::$db, $id )] = mysqli_escape_string( self::$db, $value );
+				$returnArray[self::escape( $id )] = self::escape( $value );
 			} elseif ( !is_null( $value ) ) {
-				$returnArray[mysqli_escape_string( self::$db, $id )] =
-					( $value != 0 ? mysqli_escape_string( self::$db, date( 'Y-m-d H:i:s', $value ) ) : null );
+				// Unknown times are "x", which counts as 0.
+				$value = (int)$value;
+				$returnArray[self::escape( $id )] =
+					( $value != 0 ? self::escape( date( 'Y-m-d H:i:s', $value ) ) : null );
 			}
 		}
 
@@ -1832,20 +1837,20 @@ class DB {
 				             DB::quoteIdentifier( DB ) . ".externallinks_global LEFT JOIN " . DB::quoteIdentifier( DB ) . ".externallinks_paywall ON " . DB::quoteIdentifier( DB ) .
 				             ".externallinks_global.paywall_id = " . DB::quoteIdentifier( DB ) .
 				             ".externallinks_paywall.paywall_id WHERE `url` = '" .
-				             mysqli_escape_string( self::$db, $link['url'] ) . "';"
+				             self::escape( $link['url'] ) . "';"
 				);
-			if ( mysqli_num_rows( $res ) > 0 ) {
+			if ( $res instanceof mysqli_result && mysqli_num_rows( $res ) > 0 ) {
 				// Set flag to create a local entry if the global entry exists.
 				$this->dbValues[$tid] = mysqli_fetch_assoc( $res );
 				$this->dbValues[$tid]['createlocal'] = true;
 			} else {
 				// Otherwise...
-				mysqli_free_result( $res );
+				if ( $res instanceof mysqli_result ) mysqli_free_result( $res );
 				$res = self::query( "SELECT paywall_id, paywall_status FROM " . DB::quoteIdentifier( DB ) .
 				                    ".externallinks_paywall WHERE `domain` = '" .
-				                    mysqli_escape_string( self::$db, parse_url( $link['url'], PHP_URL_HOST ) ) . "';"
+				                    self::escape( parse_url( $link['url'], PHP_URL_HOST ) ) . "';"
 				);
-				if ( mysqli_num_rows( $res ) > 0 ) {
+				if ( $res instanceof mysqli_result && mysqli_num_rows( $res ) > 0 ) {
 					// Set both flags to create both a local and a global entry if the paywall exists.
 					$this->dbValues[$tid] = mysqli_fetch_assoc( $res );
 					$this->dbValues[$tid]['createlocal'] = true;
@@ -1874,7 +1879,7 @@ class DB {
 				$this->dbValues[$tid]['last_deadCheck'] = 0;
 				$this->dbValues[$tid]['live_state'] = 4;
 			}
-			mysqli_free_result( $res );
+			if ( $res instanceof mysqli_result ) mysqli_free_result( $res );
 		}
 		// This saves a copy of the current DB values state, for later comparison.
 		$this->odbValues[$tid] = $this->dbValues[$tid];
@@ -1931,7 +1936,8 @@ class DB {
 	 */
 	public function closeResource() {
 		$this->commObject = null;
-		mysqli_close( self::$db );
+		// Repeating a page after an edit conflict has already closed it.
+		if ( self::$db instanceof mysqli ) mysqli_close( self::$db );
 		self::$db = null;
 	}
 }
