@@ -4354,12 +4354,26 @@ class API {
 			$returnArray['archive_url'] = "https://www.webarchive.org.uk/wayback/archive/" . $match[1] . "/" .
 				$match[2];
 			$returnArray['url'] = $match[2];
-			$returnArray['archive_time'] = strtotime( $match[1] );
+			$returnArray['archive_time'] = self::parseArchiveTime( $match[1] );
 			$returnArray['archive_host'] = "ukwebarchive";
 			if ( $url != $returnArray['archive_url'] ) $returnArray['convert_archive_url'] = true;
 		}
 
 		return $returnArray;
+	}
+
+	/**
+	 * Read the date in an archive URL, except when a time follows it directly, as in 2012-12-30-123456.
+	 * PHP 7 couldn't read these, newer versions take the time for a time zone offset with seconds.
+	 *
+	 * @param string $time The date as the URL gives it
+	 *
+	 * @access    protected
+	 * @static
+	 * @return int|false The timestamp, or false if it can't be read
+	 */
+	protected static function parseArchiveTime( $time ) {
+		return preg_match( '/[+-]\d\d:?\d\d:?\d\d$/', $time ) ? false : strtotime( $time );
 	}
 
 	/**
@@ -4407,7 +4421,7 @@ class API {
 		archiveisrestart:
 		if ( preg_match( '/\/\/((?:www\.)?archive.(?:is|today|fo|li|vn|ph|md))\/([0-9.\-\:]*?)\/(\S+)/i', $url, $match
 		) ) {
-			if ( ( $timestamp = strtotime( $match[2] ) ) === false ) {
+			if ( ( $timestamp = self::parseArchiveTime( $match[2] ) ) === false ) {
 				$timestamp =
 					strtotime( $match[2] = ( is_numeric( preg_replace( '/[\.\-\:\s]/i', "", $match[2] ) ) ?
 						preg_replace( '/[\.\-\s]/i', "", $match[2] ) : $match[2] )
@@ -4581,7 +4595,7 @@ class API {
 						$timestamp =
 							substr( (string)self::to10( $args['id'], 62 ), 0, 10 );
 					} else $timestamp = substr( $args['id'], 0, 10 );
-				} elseif ( isset( $args['date'] ) ) $timestamp = strtotime( $args['date'] );
+				} elseif ( isset( $args['date'] ) ) $timestamp = self::parseArchiveTime( $args['date'] );
 			}
 			if ( isset( $args['url'] ) ) {
 				$oldurl = $args['url'];
