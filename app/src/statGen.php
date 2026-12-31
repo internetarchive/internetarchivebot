@@ -417,9 +417,9 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 
 								if ( $subData['tagged_dead'] === true && $subData['has_archive'] === false &&
 								    $revisionData['has_archive'] === true ) {
-									$stats[$wikipedia][(int)strftime( '%Y', $timestamp )][(int)strftime( '%m',
+									$stats[$wikipedia][(int)date( 'Y', $timestamp )][(int)date( 'm',
 									                                                                       $timestamp
-									)][(int)strftime( '%d', $timestamp )]['deadlinks']++;
+									)][(int)date( 'd', $timestamp )]['deadlinks']++;
 									$reactiveLinks++;
 									$reactiveLinksEdit++;
 									$observedChanges[$changeID]['classification'] = 'reactive';
@@ -428,9 +428,9 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 								}
 								if ( $subData['tagged_dead'] === false && $revisionData['tagged_dead'] === true &&
 								    $subData['has_archive'] === false && $revisionData['has_archive'] === false ) {
-									$stats[$wikipedia][(int)strftime( '%Y', $timestamp )][(int)strftime( '%m',
+									$stats[$wikipedia][(int)date( 'Y', $timestamp )][(int)date( 'm',
 									                                                                       $timestamp
-									)][(int)strftime( '%d', $timestamp )]['404links']++;
+									)][(int)date( 'd', $timestamp )]['404links']++;
 									$deadLinks++;
 									$deadLinksEdit++;
 									$observedChanges[$changeID]['classification'] = 'dead';
@@ -459,10 +459,10 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 										}
 										if ( in_array( $result['live_state'], [ 0, 1, 2, 4, 6 ] ) ||
 										    $result['paywall_status'] == 2 ) {
-											$stats[$wikipedia][(int)strftime( '%Y', $timestamp
-											)][(int)strftime( '%m',
+											$stats[$wikipedia][(int)date( 'Y', $timestamp
+											)][(int)date( 'm',
 											                   $timestamp
-											)][(int)strftime( '%d', $timestamp )]['deadlinks']++;
+											)][(int)date( 'd', $timestamp )]['deadlinks']++;
 											$reactiveLinks++;
 											$reactiveLinksEdit++;
 											$previousAssessment[$result['url']] = false;
@@ -470,10 +470,10 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 
 											continue;
 										} else {
-											$stats[$wikipedia][(int)strftime( '%Y', $timestamp
-											)][(int)strftime( '%m',
+											$stats[$wikipedia][(int)date( 'Y', $timestamp
+											)][(int)date( 'm',
 											                   $timestamp
-											)][(int)strftime( '%d', $timestamp )]['livelinks']++;
+											)][(int)date( 'd', $timestamp )]['livelinks']++;
 											$proactiveLinks++;
 											$proactiveLinksEdit++;
 											$previousAssessment[$result['url']] = true;
@@ -482,9 +482,9 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 											continue;
 										}
 									} else {
-										$stats[$wikipedia][(int)strftime( '%Y', $timestamp )][(int)strftime( '%m',
+										$stats[$wikipedia][(int)date( 'Y', $timestamp )][(int)date( 'm',
 										                                                                       $timestamp
-										)][(int)strftime( '%d', $timestamp )]['unknownlinks']++;
+										)][(int)date( 'd', $timestamp )]['unknownlinks']++;
 										$unknownLinks++;
 										$unknownLinksEdit++;
 										$observedChanges[$changeID]['classification'] = 'unknown';
@@ -518,23 +518,23 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 								}
 
 								if ( $previousAssessment[$scannedURL] && $scanResults[$scannedURL] ) {
-									$stats[$wikipedia][(int)strftime( '%Y', $timestamp )][(int)strftime( '%m',
+									$stats[$wikipedia][(int)date( 'Y', $timestamp )][(int)date( 'm',
 									                                                                       $timestamp
-									)][(int)strftime( '%d', $timestamp )]['livelinks']--;
-									$stats[$wikipedia][(int)strftime( '%Y', $timestamp )][(int)strftime( '%m',
+									)][(int)date( 'd', $timestamp )]['livelinks']--;
+									$stats[$wikipedia][(int)date( 'Y', $timestamp )][(int)date( 'm',
 									                                                                       $timestamp
-									)][(int)strftime( '%d', $timestamp )]['deadlinks']++;
+									)][(int)date( 'd', $timestamp )]['deadlinks']++;
 									$proactiveLinks--;
 									$proactiveLinksEdit--;
 									$reactiveLinks++;
 									$reactiveLinksEdit++;
 								} elseif ( !$previousAssessment[$scannedURL] && !$scanResults[$scannedURL] ) {
-									$stats[$wikipedia][(int)strftime( '%Y', $timestamp )][(int)strftime( '%m',
+									$stats[$wikipedia][(int)date( 'Y', $timestamp )][(int)date( 'm',
 									                                                                       $timestamp
-									)][(int)strftime( '%d', $timestamp )]['deadlinks']--;
-									$stats[$wikipedia][(int)strftime( '%Y', $timestamp )][(int)strftime( '%m',
+									)][(int)date( 'd', $timestamp )]['deadlinks']--;
+									$stats[$wikipedia][(int)date( 'Y', $timestamp )][(int)date( 'm',
 									                                                                       $timestamp
-									)][(int)strftime( '%d', $timestamp )]['livelinks']++;
+									)][(int)date( 'd', $timestamp )]['livelinks']++;
 									$reactiveLinks--;
 									$reactiveLinksEdit--;
 									$proactiveLinksEdit++;
@@ -572,26 +572,26 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 						}
 
 						if ( $reactiveLinksEdit > 0 ) {
-							$stats[$wikipedia][(int)strftime( '%Y', $timestamp )][(int)strftime( '%m', $timestamp
-							)][(int)strftime( '%d', $timestamp )]['reactiveedits']++;
+							$stats[$wikipedia][(int)date( 'Y', $timestamp )][(int)date( 'm', $timestamp
+							)][(int)date( 'd', $timestamp )]['reactiveedits']++;
 							$toOut .= " - REACTIVE";
 							$reactiveEdits++;
 							$editType = 'reactive';
 						} elseif ( $proactiveLinksEdit > 0 ) {
-							$stats[$wikipedia][(int)strftime( '%Y', $timestamp )][(int)strftime( '%m', $timestamp
-							)][(int)strftime( '%d', $timestamp )]['proactiveedits']++;
+							$stats[$wikipedia][(int)date( 'Y', $timestamp )][(int)date( 'm', $timestamp
+							)][(int)date( 'd', $timestamp )]['proactiveedits']++;
 							$toOut .= " - PROACTIVE";
 							$proactiveEdits++;
 							$editType = 'proactive';
 						} elseif ( $deadLinksEdit > 0 ) {
-							$stats[$wikipedia][(int)strftime( '%Y', $timestamp )][(int)strftime( '%m', $timestamp
-							)][(int)strftime( '%d', $timestamp )]['404edits']++;
+							$stats[$wikipedia][(int)date( 'Y', $timestamp )][(int)date( 'm', $timestamp
+							)][(int)date( 'd', $timestamp )]['404edits']++;
 							$toOut .= " - DEAD";
 							$deadEdits++;
 							$editType = 'dead';
 						} else {
-							$stats[$wikipedia][(int)strftime( '%Y', $timestamp )][(int)strftime( '%m', $timestamp
-							)][(int)strftime( '%d', $timestamp )]['unknownedits']++;
+							$stats[$wikipedia][(int)date( 'Y', $timestamp )][(int)date( 'm', $timestamp
+							)][(int)date( 'd', $timestamp )]['unknownedits']++;
 							$toOut .= " - UNKNOWN";
 							$unknownEdits++;
 							$editType = 'unknown';
