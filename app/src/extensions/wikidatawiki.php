@@ -103,6 +103,8 @@ class wikidatawikiParser extends Parser {
 		echo "Fetching all external links...\n";
 		$links = $this->getExternalLinks( false, false, $webRequest );
 		if ( $links === false && $webRequest === true ) return false;
+		// An item that can't be loaded has no links to work on.
+		if ( $links === false ) $links = [ 'count' => null ];
 
 		$analyzed = $links['count'];
 		unset( $links['count'] );
@@ -151,18 +153,18 @@ class wikidatawikiParser extends Parser {
 
 				if ( $i == 0 && $link['is_dead'] !== true && $this->commObject->config['archive_alive'] == 1 ) {
 					// Populate a list of URLs to check, if an archive exists.
-					$toArchive[$tid] = $link['url'];
+					$toArchive[$tid] = (string)$link['url'];
 				} elseif ( $i >= 1 && $link['is_dead'] !== true && $this->commObject->config['archive_alive'] == 1 &&
 				          $checkResponse[$tid] !== true ) {
 					// Populate URLs to submit for archiving.
 					if ( $i == 1 ) {
-						$toArchive[$tid] = $link['url'];
+						$toArchive[$tid] = (string)$link['url'];
 					} else {
 						// If it archived, then tally the success, otherwise, note it.
 						if ( $archiveResponse[$tid] === true ) {
 							$archived++;
 						} elseif ( $archiveResponse[$tid] === false ) {
-							$archiveProblems[$tid] = $link['url'];
+							$archiveProblems[$tid] = (string)$link['url'];
 						}
 					}
 				}
@@ -174,7 +176,7 @@ class wikidatawikiParser extends Parser {
 					// Populate URLs that need we need to retrieve an archive for
 					if ( $i == 1 ) {
 						$toFetch[$tid] = [
-							$link['url'], ( $this->commObject->config['archive_by_accessdate'] == 1 ?
+							(string)$link['url'], ( $this->commObject->config['archive_by_accessdate'] == 1 ?
 								( $link['access_time'] != "x" ? $link['access_time'] : null ) : null )
 						];
 					} elseif ( $i == 2 ) {
@@ -236,7 +238,7 @@ class wikidatawikiParser extends Parser {
 			foreach ( $archiveProblems as $id => $problem ) {
 				$magicwords = [];
 				$magicwords['problem'] = $problem;
-				$magicwords['error'] = $errors[$id];
+				$magicwords['error'] = $errors[$id] ?? "";
 				$out .= "* " . $this->commObject->getConfigText( "plerror", $magicwords ) . "\n";
 			}
 			$body = $this->commObject->getConfigText( "talk_error_message", [ 'problematiclinks' => $out ] ) . "~~~~";
@@ -258,7 +260,7 @@ class wikidatawikiParser extends Parser {
 		    ( $this->commObject->config['notify_on_talk_only'] == 2 && !empty( $modifiedLinks ) ) ) {
 			$pageModified = $performUpdate;
 			$magicwords = [];
-			$magicwords['namespacepage'] = $this->commObject->page;
+			$magicwords['namespacepage'] = (string)$this->commObject->page;
 			$magicwords['linksmodified'] = $tagged + $rescued;
 			$magicwords['linksrescued'] = $rescued;
 			$magicwords['linksnotrescued'] = $notrescued;
@@ -266,7 +268,7 @@ class wikidatawikiParser extends Parser {
 			$magicwords['linksarchived'] = $archived;
 			$magicwords['linksanalyzed'] = $analyzed;
 			$magicwords['pageid'] = $this->commObject->pageid;
-			$magicwords['title'] = urlencode( $this->commObject->page );
+			$magicwords['title'] = urlencode( (string)$this->commObject->page );
 			$magicwords['logstatus'] = "fixed";
 			// Make some adjustments for the message describing the changes.
 			$addTalkOnly = false;
@@ -472,7 +474,7 @@ class wikidatawikiParser extends Parser {
 					}
 					if ( isset( $data[0]['references'][0]['snaks']['P813'] ) ) {
 						$returnArray['P973']['access_time'] =
-							strtotime( $data[0]['references'][0]['snaks']['P813'][0]['datavalue']['value']['time'] );
+							strtotime( (string)$data[0]['references'][0]['snaks']['P813'][0]['datavalue']['value']['time'] );
 					} else {
 						$returnArray['P973']['access_time'] = "x";
 					}
@@ -494,7 +496,7 @@ class wikidatawikiParser extends Parser {
 				}
 				if ( isset( $data[0]['references'][0]['snaks']['P813'] ) ) {
 					$returnArray['P1065']['access_time'] =
-						strtotime( $data[0]['references'][0]['snaks']['P813'][0]['datavalue']['value']['time'] );
+						strtotime( (string)$data[0]['references'][0]['snaks']['P813'][0]['datavalue']['value']['time'] );
 				} else {
 					$returnArray['P1065']['access_time'] = "x";
 				}
@@ -515,7 +517,7 @@ class wikidatawikiParser extends Parser {
 				}
 				if ( isset( $data[0]['references'][0]['snaks']['P813'] ) ) {
 					$returnArray[$property]['access_time'] =
-						strtotime( $data[0]['references'][0]['snaks']['P813'][0]['datavalue']['value']['time'] );
+						strtotime( (string)$data[0]['references'][0]['snaks']['P813'][0]['datavalue']['value']['time'] );
 				} else {
 					$returnArray[$property]['access_time'] = "x";
 				}
@@ -590,8 +592,11 @@ class wikidatawikiParser extends Parser {
 	protected function rescueLink( &$link, &$modifiedLinks, &$temp, $tid, $id = 0 ) {
 		// The initial assumption is that we are adding an archive to a URL.
 		$modifiedLinks["$tid:$id"]['type'] = "addarchive";
-		$modifiedLinks["$tid:$id"]['link'] = $link['url'];
+		$modifiedLinks["$tid:$id"]['link'] = (string)$link['url'];
 		$modifiedLinks["$tid:$id"]['newarchive'] = $temp['archive_url'];
+
+		// The mark for an invalid archive arrives here like a link, but there is nothing in it to change.
+		if ( !is_array( $link ) ) return true;
 
 		// The newdata index is all the data being injected into the link array.  This allows for the preservation of the old data for easier manipulation and maintenance.
 		$link['newdata']['has_archive'] = true;
