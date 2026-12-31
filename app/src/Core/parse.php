@@ -3499,7 +3499,7 @@ class Parser {
 									$returnArray['title'] = $templateData['title'];
 								}
 								if ( !isset( $templateData['archive_url'] ) ) {
-									$originalURL = html_entity_decode( $templateData['url'] );
+									$originalURL = html_entity_decode( $templateData['url'], ENT_COMPAT | ENT_HTML401 );
 									switch ( $service ) {
 										case "@wayback":
 											$archiveURL =
@@ -3596,7 +3596,7 @@ class Parser {
 											break;
 									}
 								} else {
-									$archiveURL = html_entity_decode( $templateData['archive_url'] );
+									$archiveURL = html_entity_decode( $templateData['archive_url'], ENT_COMPAT | ENT_HTML401 );
 								}
 								break;
 							}
