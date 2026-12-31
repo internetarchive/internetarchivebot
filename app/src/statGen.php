@@ -692,6 +692,8 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 			}
 		}
 
+		// There may have been no edits at all.
+		if ( !isset( $stats[$wikipedia] ) ) $stats[$wikipedia] = [];
 		ksort( $stats[$wikipedia] );
 
 		foreach ( $stats[$wikipedia] as $year => $yearEntries ) {
