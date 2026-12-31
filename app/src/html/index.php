@@ -374,3 +374,4 @@ else $mainHTML->assignElement( "tabshtml", "<script src=\"static/unrestrict-tabs
 if ( $userObject->debugEnabled() ) $mainHTML->loadDebugWarning( $userObject->getLanguage() );
 $mainHTML->finalize();
 echo $mainHTML->getLoadedTemplate();
+HTMLLoader::refreshNames();
