@@ -479,7 +479,8 @@ class API {
 					'aggregation_fields' => [
 					]
 				];
-				$sectionData = self::makeHTTPRequest( API, $parseArray, false, true, [], [], $metricsArray );
+				$sectionData =
+					json_decode( self::makeHTTPRequest( API, $parseArray, false, true, [], [], $metricsArray ), true );
 				foreach ( $sectionData['parse']['sections'] as $section ) {
 					if ( $section['line'] == $sectionID ) $sectionID = $queryArray['section'] = $section['index'];
 				}
