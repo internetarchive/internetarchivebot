@@ -35,7 +35,7 @@ if ( PHP_VERSION_ID < 80400 ) {
 }
 
 // Establish root path
-@define( 'IABOTROOT', dirname( __FILE__, 2 ) . DIRECTORY_SEPARATOR );
+if ( !defined( 'IABOTROOT' ) ) define( 'IABOTROOT', dirname( __FILE__, 2 ) . DIRECTORY_SEPARATOR );
 date_default_timezone_set( "UTC" );
 ini_set( 'memory_limit', '512M' );
 
@@ -58,16 +58,16 @@ if ( substr( php_uname(), 0, 7 ) == "Windows" ) {
 } else $callingFile = explode( "/", $_SERVER['SCRIPT_FILENAME'] );
 $callingFile = $callingFile[count( $callingFile ) - 1];
 
-@define( 'HOST', $host );
-@define( 'PORT', $port );
-@define( 'USER', $user );
-@define( 'PASS', $pass );
-@define( 'DB', $db );
-if ( !empty( $secondaryDB ) ) @define( 'SECONDARYDB', $secondaryDB );
-else @define( 'SECONDARYDB', $db );
-@define( 'IABOTDBSSL', $ssl );
+// Some scripts, like statGen.php, have already defined these.
+if ( !defined( 'HOST' ) ) define( 'HOST', $host );
+if ( !defined( 'PORT' ) ) define( 'PORT', $port );
+if ( !defined( 'USER' ) ) define( 'USER', $user );
+if ( !defined( 'PASS' ) ) define( 'PASS', $pass );
+if ( !defined( 'DB' ) ) define( 'DB', $db );
+if ( !defined( 'SECONDARYDB' ) ) define( 'SECONDARYDB', !empty( $secondaryDB ) ? $secondaryDB : $db );
+if ( !defined( 'IABOTDBSSL' ) ) define( 'IABOTDBSSL', $ssl );
 
-@define( 'TESTMODE', $testMode );
+if ( !defined( 'TESTMODE' ) ) define( 'TESTMODE', $testMode );
 if ( !defined( 'IAVERBOSE' ) ) {
 	if ( $debug ) {
 		@define( 'IAVERBOSE', true );
