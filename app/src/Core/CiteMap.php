@@ -728,6 +728,8 @@ class CiteMap {
 		}
 
 		$source = API::getPageText( $this->luaLocation );
+		// Stop if the page couldn't be read: every rule that relies on it would be dropped.
+		if ( $source === null ) throw new UnexpectedValueException( "Invalid MediaWiki page response" );
 		self::$sources[$this->luaLocation] = $source;
 		self::$lastSourceUpdate[$this->luaLocation] = time();
 
@@ -744,6 +746,7 @@ class CiteMap {
 		}
 
 		$source = API::getPageText( $location );
+		if ( $source === null ) throw new UnexpectedValueException( "Invalid MediaWiki page response" );
 		self::$sources[$location] = $source;
 		self::$lastSourceUpdate[$location] = time();
 
@@ -798,6 +801,7 @@ class CiteMap {
 		}
 
 		$source = API::getPageText( $this->formalName );
+		if ( $source === null ) throw new UnexpectedValueException( "Invalid MediaWiki page response" );
 		self::$sources[$this->formalName] = $source;
 		self::$lastSourceUpdate[$this->formalName] = time();
 
