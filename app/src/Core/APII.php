@@ -4464,10 +4464,11 @@ class API {
 		$data = self::makeHTTPRequest( $url, [], false, false, [], [], $metricsArray, 10 );
 		if ( preg_match( '/\<input id\=\"SHARE_LONGLINK\".*?value\=\"(.*?)\"\/\>/i', $data, $match ) ) {
 			$originalURL = $url;
+			// These flags leave &#039; alone, as the default did before PHP 8.1.
 			if ( preg_match( '/>Redirected from<\/td>.*?readonly value="(.*?)"/im', $data, $aMatch ) ) {
-				$aliasURLs[] = htmlspecialchars_decode( $aMatch[1] );
+				$aliasURLs[] = htmlspecialchars_decode( $aMatch[1], ENT_COMPAT | ENT_HTML401 );
 			}
-			$url = htmlspecialchars_decode( $match[1] );
+			$url = htmlspecialchars_decode( $match[1], ENT_COMPAT | ENT_HTML401 );
 			$fastResolve = false;
 			goto archiveisrestart;
 		}
@@ -6111,7 +6112,7 @@ class API {
 			$data = self::makeHTTPRequest( $url, [], false, false, [], [], $metricsArray, 10 );
 			if ( preg_match( '/\<a.*?\>((?:ftp|http).*?)\<\/a\> as of (.*?) \<a/i', $data, $match ) ) {
 				$returnArray['archive_url'] = $url;
-				$returnArray['url'] = htmlspecialchars_decode( $match[1] );
+				$returnArray['url'] = htmlspecialchars_decode( $match[1], ENT_COMPAT | ENT_HTML401 );
 				$returnArray['archive_time'] = strtotime( $match[2] );
 				$returnArray['archive_host'] = "freezepage";
 			}
