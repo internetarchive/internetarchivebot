@@ -174,7 +174,6 @@ class OAuth {
 
 			$requestInfo = curl_getinfo( $ch );
 
-			curl_close( $ch );
 			$token = json_decode( $data );
 
 			if ( $requestInfo['redirect_count'] > 0 && ( is_object( $token ) && isset( $token->error ) ) ) {
@@ -543,7 +542,6 @@ class OAuth {
 
 			$requestInfo = curl_getinfo( $ch );
 
-			curl_close( $ch );
 			$token = json_decode( $data );
 
 			if ( $requestInfo['redirect_count'] > 0 && ( is_object( $token ) && isset( $token->error ) ) ) {

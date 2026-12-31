@@ -74,8 +74,6 @@ curl_setopt( $ch, CURLOPT_CONNECTTIMEOUT, 10 );
 curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 0 );
 curl_setopt( $ch, CURLOPT_SSL_VERIFYPEER, true );
 curl_setopt( $ch, CURLOPT_SSL_VERIFYHOST, 2 );
-curl_setopt( $ch, CURLOPT_SAFE_UPLOAD, true );
-curl_setopt( $ch, CURLOPT_DNS_USE_GLOBAL_CACHE, true );
 curl_setopt( $ch, CURLOPT_DNS_CACHE_TIMEOUT, 60 );
 
 while ( true ) {

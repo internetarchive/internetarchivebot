@@ -2218,7 +2218,6 @@ function analyzePage( &$jsonOut = false ) {
 	curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 0 );
 	curl_setopt( $ch, CURLOPT_SSL_VERIFYPEER, true );
 	curl_setopt( $ch, CURLOPT_SSL_VERIFYHOST, 2 );
-	curl_setopt( $ch, CURLOPT_SAFE_UPLOAD, true );
 	$get = [
 		'action' => 'query',
 		'titles' => $loadedArguments['pagesearch'],
