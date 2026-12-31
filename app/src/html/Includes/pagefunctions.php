@@ -2117,6 +2117,8 @@ function loadURLInterface() {
 							$res = mysqli_query( $db, $wikiSQL );
 						} catch ( mysqli_sql_exception $e ) {
 							$res = false;
+						}
+						if ( $res === false ) {
 							$mainHTML->setMessageBox( "warning", "{{{dberror}}}",
 								"{{{dbqueryerror}}}"
 							);
