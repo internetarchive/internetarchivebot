@@ -84,9 +84,11 @@ class frwikiParser extends Parser {
 						}
 					}
 
+				// Without a matching parameter, the URL goes under an empty name.
+				$parameter = $map['params'][$paramIndex ?? ''] ?? '';
 				if ( !isset( $link['template_url'] ) )
-					$link['newdata']['link_template']['parameters'][$map['params'][$paramIndex]] = $link['url'];
-				else $link['newdata']['link_template']['parameters'][$map['params'][$paramIndex]] =
+					$link['newdata']['link_template']['parameters'][$parameter] = $link['url'];
+				else $link['newdata']['link_template']['parameters'][$parameter] =
 					$link['template_url'];
 				$modifiedLinks["$tid:$id"]['type'] = "fix";
 

@@ -1569,7 +1569,11 @@ class Parser {
 					$end = $offsets['/__REF__'][1];
 					$pos = $offsets['/__REF__'][1] + $offsets['/__REF__'][2];
 
-					if ( $end - $start < 0 ) break;
+					if ( $end - $start < 0 ) {
+						// The reference ends before it starts, so it isn't one.
+						$subArray['type'] = "";
+						break;
+					}
 					$subArray['type'] = "reference";
 					$subArray['contains'] =
 						$this->parseLinks( false, substr( $pageText, $start, $end - $start ) );
