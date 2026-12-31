@@ -4078,6 +4078,9 @@ class API {
 
 		$key = $host . $port . $path . $query;
 
+		// Every capital sigma counts as σ.  Since PHP 8.3 mb_strtolower() makes it ς at the end of a word.
+		$key = str_replace( 'Σ', 'σ', $key );
+
 		return function_exists( 'mb_strtolower' ) ? mb_strtolower( $key, 'UTF-8' ) : strtolower( $key );
 	}
 
