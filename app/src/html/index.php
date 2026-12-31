@@ -51,6 +51,8 @@ $_POST = str_ireplace( "%0D%0A", "%0A", file_get_contents( 'php://input' ) );
 $_POST = str_ireplace( "%0A", "\n", $_POST );
 $_POST = trim( $_POST );
 $_POST = str_replace( "\n", "%0A", $_POST );
+// Only what's in front of a NUL byte counts.  PHP used to do that itself, and throws an error since PHP 8.6.
+$_POST = explode( "\0", $_POST, 2 )[0];
 parse_str( $_POST, $_POST );
 
 // Background requests (the job and queue pages' progress polling, the maintenance poller) must not
