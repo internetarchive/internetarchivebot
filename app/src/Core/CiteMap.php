@@ -2019,8 +2019,12 @@ class CiteMap {
 							$free = explode( ';;', $customValues['valuefree'] );
 						}
 
-						if ( in_array( $templateParams[$param], $yes ) ) return true;
-						if ( in_array( $templateParams[$param], $no ) ) return false;
+						if ( isset( $yes ) ) {
+							if ( in_array( $templateParams[$param], $yes ) ) return true;
+							if ( in_array( $templateParams[$param], $no ) ) return false;
+
+							return null;
+						}
 						if ( in_array( $templateParams[$param], $sub ) ) return 'sub';
 						if ( in_array( $templateParams[$param], $reg ) ) return 'reg';
 						if ( in_array( $templateParams[$param], $lim ) ) return 'lim';
@@ -2126,6 +2130,7 @@ class CiteMap {
 	}
 
 	public function fillVariables( $linkDetails, $string ) {
+		if ( $string === null ) return null;
 		// Expand embedded tokens once. Never interpret the replacement as another template.
 		if ( preg_match( '/[{}]/', $string ) && !preg_match( '/^\\{[^{}]*\\}\\z/', $string ) ) {
 			return preg_replace_callback( '/\\{[^{}]*\\}/', function ( $match ) use ( $linkDetails ) {
@@ -2294,7 +2299,8 @@ class CiteMap {
 
 		if ( !$param ) return false;
 
-		$templateParams[$param] = $this->fillVariables( $linkDetails, $serviceValues['string'] );
+		// The archive URL can be made of several parameters, then there is no single one to set.
+		if ( !is_array( $param ) ) $templateParams[$param] = $this->fillVariables( $linkDetails, $serviceValues['string'] );
 
 		return true;
 	}
@@ -2338,7 +2344,7 @@ class CiteMap {
 
 				if ( !isset( $serviceValues ) ) $serviceValues = [];
 
-				$dataset = $map['data'][$dataID];
+				$dataset = $map['data'][$dataID ?? ""];
 
 				$templateParams[$this->getParameter( $requiredType, $templateParams, true, $serviceValues, $service )] =
 					$this->fillVariables( $linksDetails, $dataset['string'] );
