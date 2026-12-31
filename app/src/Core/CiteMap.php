@@ -615,7 +615,8 @@ class CiteMap {
 						$this->map['services'][$tService]['other'] as $dKey => $dataIndex
 					) {
 						if ( $dataIndex == $dataID ) continue;
-						if ( ( $tKey = array_search( $index, $this->map['data'][$dataIndex]['mapto'] ) ) !== false ) {
+						// Data another service already removed counts as found, so that the leftover reference goes away too.
+						if ( ( $tKey = array_search( $index, $this->map['data'][$dataIndex]['mapto'] ?? [ $index ] ) ) !== false ) {
 							unset( $this->map['data'][$dataIndex]['mapto'][$tKey] );
 							if ( empty( $this->map['data'][$dataIndex]['mapto'] ) ) {
 								unset( $this->map['data'][$dataIndex] );
@@ -647,7 +648,7 @@ class CiteMap {
 									$tid = $ttData;
 								}
 								if ( isset( $this->map['data'][$tid]['universal'] ) &&
-								    !in_array( $ttData, $this->map['services'][$service][$tType] ) ) {
+								    !in_array( $ttData, $this->map['services'][$service][$tType] ?? [] ) ) {
 									$this->map['services'][$service][$tType][] = $ttData;
 								}
 							}
@@ -661,7 +662,7 @@ class CiteMap {
 					}
 				} else {
 					if ( !isset( $serviceID ) ) $this->map['services'][$service][$type][] = $dataID;
-					if ( $type == 'other' && !in_array( $dataID, $this->map['services'][$service]['other'] ) ) {
+					if ( $type == 'other' && !in_array( $dataID, $this->map['services'][$service]['other'] ?? [] ) ) {
 						$this->map['services'][$service]['other'][] = $dataID;
 					}
 				}
@@ -675,7 +676,7 @@ class CiteMap {
 						}
 					} else {
 						if ( !isset( $serviceID ) ) $this->map['services'][$tService][$type][] = $dataID;
-						if ( $type == 'other' && !in_array( $dataID, $this->map['services'][$tService]['other'] ) ) {
+						if ( $type == 'other' && !in_array( $dataID, $this->map['services'][$tService]['other'] ?? [] ) ) {
 							$this->map['services'][$tService]['other'][] = $dataID;
 						}
 					}
@@ -2418,7 +2419,7 @@ class CiteMap {
 	}
 
 	public function addAssertion( $serviceType, $service = '__NONE__' ) {
-		if ( !in_array( $serviceType, $this->assertRequirements[$service] ) ) {
+		if ( !in_array( $serviceType, $this->assertRequirements[$service] ?? [] ) ) {
 			$this->assertRequirements[$service][] = $serviceType;
 
 			return true;
