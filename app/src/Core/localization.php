@@ -428,7 +428,7 @@ class IABotLocalization {
 		return $timestamp;
 	}
 
-	public static function localize_uz( $timestamp, $toEn = false ) {
+	public static function localize_uz( $timestamp, $toEN = false ) {
 		$locales = [
 			'January'   => "yanvar",
 			'February'  => "fevral",
