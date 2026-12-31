@@ -27,14 +27,15 @@ namespace {
 	require_once __DIR__ . '/../app/src/Core/Email/PHPMailer.php';
 
 	$headers = [ 'Reply-To: <>', 'X-Priority: 2 (High)', 'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8' ];
-	$send = function ( EmailDriver $mailer ) use ( $headers ) {
+	$send = function ( EmailDriver $mailer, $body = 'Body' ) use ( $headers ) {
 		return $mailer->setSender( 'Sender', 'from@example.org' )->setRecipient( [ 'to@example.org' ] )
-			->setSubject( 'Subject' )->setBody( 'Body' )->setHeaders( $headers )->send();
+			->setSubject( 'Subject' )->setBody( $body )->setHeaders( $headers )->send();
 	};
 
 	// PHP's own mail() hands the message to this program.  It can only be set when PHP starts.
 	if ( isset( $argv[1] ) ) {
-		exit( $send( new BuiltInMailer() ) ? 0 : 1 );
+		// The null byte has to go, mail() doesn't accept it.
+		exit( $send( new BuiltInMailer(), "Bo\0dy" ) ? 0 : 1 );
 	}
 	$file = tempnam( sys_get_temp_dir(), 'iab-mail-' );
 	try {

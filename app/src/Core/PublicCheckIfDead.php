@@ -286,6 +286,9 @@ class PublicCheckIfDead extends CheckIfDead {
 		if ( !array_key_exists( $host, $this->resolvedHosts ) ) {
 			if ( filter_var( $bareHost, FILTER_VALIDATE_IP ) ) {
 				$addresses = [ $bareHost ];
+			} elseif ( strpos( $bareHost, "\0" ) !== false ) {
+				// No host has a null byte in its name, and since PHP 8 it's an error to look for one.
+				$addresses = false;
 			} else {
 				// The system resolver also handles hosts written as numbers, like 2130706433 or 0x7f.1.
 				$addresses = gethostbynamel( $bareHost );

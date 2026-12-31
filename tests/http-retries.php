@@ -361,4 +361,11 @@ try {
 	checkRetry( 'transport exception identity', $exception, $caught );
 }
 
+// There is no way to request a URL with a null byte, so there is no answer to it.
+define( 'USERAGENT', 'test' );
+$makeHTTPRequest = new ReflectionMethod( API::class, 'makeHTTPRequest' );
+checkRetry( 'URL with a null byte', false,
+	$makeHTTPRequest->invoke( null, "https://archive.example/api?url=https://site.example/\0", [], false, false )
+);
+
 echo "HTTP retry regression tests passed ($checks checks)\n";

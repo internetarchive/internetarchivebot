@@ -9,6 +9,7 @@ if ( getenv( 'DEADLINKCHECKER_ROOT' ) ) {
 	require_once __DIR__ . '/../vendor/autoload.php';
 }
 require_once __DIR__ . '/../app/src/Core/parse.php';
+require_once __DIR__ . '/../app/src/Core/PublicCheckIfDead.php';
 define( 'USEADDITIONALSERVERS', false );
 
 function checkInteraction( $label, $expected, $actual ) {
@@ -178,4 +179,14 @@ try {
 } finally {
 	stream_wrapper_restore( 'http' );
 }
+
+// A redirect can name a host with a null byte.  There is no such host, and nothing to look up.
+$redirectHost = new ReflectionMethod( PublicCheckIfDead::class, 'getRedirectHost' );
+$hostStatus = new ReflectionMethod( PublicCheckIfDead::class, 'getHostStatus' );
+$checker = new PublicCheckIfDead();
+checkInteraction( 'null byte in the host of a redirect', "a\0b.example",
+	$host = $redirectHost->invoke( $checker, ' http://a%00b.example/' )
+);
+checkInteraction( 'status of a host with a null byte', 'unresolvable', $hostStatus->invoke( $checker, $host ) );
+
 echo "$checks interaction checks passed\n";

@@ -117,8 +117,11 @@ class BuiltInMailer implements EmailDriver {
 
 		if ( !empty( $this->BCC ) ) $headers[] = "BCC: {$this->BCC}";
 
+		// A null byte is an error here since PHP 8, and a link in the text can have one.
+		$body = str_replace( "\0", '', $this->body );
+
 		// A list isn't accepted here, only one text or header names as keys.
-		return mail( $this->recipients, $this->subject, $this->body, implode( "\r\n", $headers ) );
+		return mail( $this->recipients, $this->subject, $body, implode( "\r\n", $headers ) );
 	}
 
 }

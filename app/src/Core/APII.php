@@ -616,6 +616,8 @@ class API {
 	private static function makeHTTPRequest( $url, $query = [], $usePOST = false, $useOAuth = true, $keys = [],
 		$headers = [], $metricsArray = false, $maxAttempts = 0
 	) {
+		// curl can't request a URL with a null byte, and since PHP 8 it's an error to try.  So there is no answer to it.
+		if ( strpos( $url, "\0" ) !== false ) return false;
 		$data = self::requestWithRetries(
 			static function ( $attemptMetrics, $backoff, &$delay ) use ( $url, $query, $usePOST, $useOAuth, $keys, $headers ) {
 				return self::requestOnce( $url, $query, $usePOST, $useOAuth, $keys, $headers, $attemptMetrics, $backoff,
