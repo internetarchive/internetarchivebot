@@ -166,16 +166,9 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 		curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 0 );
 		curl_setopt( $ch, CURLOPT_SSL_VERIFYPEER, true );
 		curl_setopt( $ch, CURLOPT_SSL_VERIFYHOST, 2 );
-		curl_setopt( $ch, CURLOPT_SAFE_UPLOAD, true );
-		@curl_setopt( $ch, CURLOPT_DNS_USE_GLOBAL_CACHE, true );
 		curl_setopt( $ch, CURLOPT_DNS_CACHE_TIMEOUT, 60 );
 		curl_setopt( $ch, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1 );
-		if ( PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION >= 7.3 ) {
-			curl_setopt( $ch,
-			             CURLOPT_SSLVERSION,
-			             CURL_SSLVERSION_TLSv1_3
-			);
-		}
+		curl_setopt( $ch, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_3 );
 
 		// Let's figure out if we need a full run or not.
 		$sql = "SELECT stat_timestamp FROM " . DB::quoteIdentifier( DB ) . ".externallinks_statistics WHERE stat_wiki = '" . WIKIPEDIA .
@@ -347,16 +340,9 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 						curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 0 );
 						curl_setopt( $ch, CURLOPT_SSL_VERIFYPEER, true );
 						curl_setopt( $ch, CURLOPT_SSL_VERIFYHOST, 2 );
-						curl_setopt( $ch, CURLOPT_SAFE_UPLOAD, true );
-						@curl_setopt( $ch, CURLOPT_DNS_USE_GLOBAL_CACHE, true );
 						curl_setopt( $ch, CURLOPT_DNS_CACHE_TIMEOUT, 60 );
 						curl_setopt( $ch, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1 );
-						if ( PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION >= 7.3 ) {
-							curl_setopt( $ch,
-							             CURLOPT_SSLVERSION,
-							             CURL_SSLVERSION_TLSv1_3
-							);
-						}
+						curl_setopt( $ch, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_3 );
 
 						pcntl_alarm( $articleTimeout );
 
@@ -411,7 +397,7 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 										$subID++;
 									} else {
 										$subData = $linkData[$linkData['link_type']];
-										$revisionData = $revisionLink[$revisionLink['link_type']];
+										$revisionData = $revisionLink[$revisionLink['link_type'] ?? ''];
 									}
 								} else {
 									$subData = $linkData;
@@ -465,7 +451,7 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 										if ( !is_null( $result['scan_time'] ) ||
 										    in_array( $result['live_state'], [ 0, 1, 2, 6, 7 ] ) ||
 										    in_array( $result['paywall_status'], [ 2 ] ) ) {
-											$lastScan = @strtotime( $result['scan_time'] );
+											$lastScan = @strtotime( (string)$result['scan_time'] );
 										} else {
 											$lastScan = 0;
 											$toScan[] = $result['url'];

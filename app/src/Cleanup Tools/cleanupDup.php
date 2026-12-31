@@ -156,16 +156,9 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 		curl_setopt( $ch, CURLOPT_CONNECTTIMEOUT, 1 );
 		curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 0 );
 		curl_setopt( $ch, CURLOPT_SSL_VERIFYPEER, false );
-		curl_setopt( $ch, CURLOPT_SAFE_UPLOAD, true );
-		@curl_setopt( $ch, CURLOPT_DNS_USE_GLOBAL_CACHE, true );
 		curl_setopt( $ch, CURLOPT_DNS_CACHE_TIMEOUT, 60 );
 		curl_setopt( $ch, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1 );
-		if ( PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION >= 7.3 ) {
-			curl_setopt( $ch,
-			             CURLOPT_SSLVERSION,
-			             CURL_SSLVERSION_TLSv1_3
-			);
-		}
+		curl_setopt( $ch, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_3 );
 
 		$query = [
 			'action'       => 'query',
@@ -298,16 +291,9 @@ foreach ( $accessibleWikis as $wikipedia => $data ) {
 					curl_setopt( $ch, CURLOPT_CONNECTTIMEOUT, 1 );
 					curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 0 );
 					curl_setopt( $ch, CURLOPT_SSL_VERIFYPEER, false );
-					curl_setopt( $ch, CURLOPT_SAFE_UPLOAD, true );
-					@curl_setopt( $ch, CURLOPT_DNS_USE_GLOBAL_CACHE, true );
 					curl_setopt( $ch, CURLOPT_DNS_CACHE_TIMEOUT, 60 );
 					curl_setopt( $ch, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1 );
-					if ( PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION >= 7.3 ) {
-						curl_setopt( $ch,
-						             CURLOPT_SSLVERSION,
-						             CURL_SSLVERSION_TLSv1_3
-						);
-					}
+					curl_setopt( $ch, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_3 );
 
 					pcntl_alarm( $articleTimeout );
 
