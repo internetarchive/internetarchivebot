@@ -1061,9 +1061,10 @@ class DataGenerator {
 						} else {
 							$magicwords['microepochbase62'] = API::toBase( $match[1], 62 );
 							$magicwords['microepoch'] = $match[1];
-							$magicwords['epoch'] = floor( $magicwords['microepoch'] / 1000000 );
+							// The path can also be a word such as "query", which counts as 0.
+							$magicwords['epoch'] = floor( (float)$magicwords['microepoch'] / 1000000 );
 							$magicwords['epochbase62'] =
-								API::toBase( floor( $magicwords['microepoch'] / 1000000 ), 62 );
+								API::toBase( floor( (float)$magicwords['microepoch'] / 1000000 ), 62 );
 						}
 					}
 				} else {
@@ -1315,8 +1316,9 @@ class DataGenerator {
 		else $magicwords['title'] = "—";
 		$magicwords['epoch'] = $link['newdata']['archive_time'];
 		$magicwords['epochbase62'] = API::toBase( $link['newdata']['archive_time'], 62 );
-		$magicwords['microepoch'] = $link['newdata']['archive_time'] * 1000000;
-		$magicwords['microepochbase62'] = API::toBase( $link['newdata']['archive_time'] * 1000000, 62 );
+		// The time is "x" when it isn't known.
+		$magicwords['microepoch'] = (int)$link['newdata']['archive_time'] * 1000000;
+		$magicwords['microepochbase62'] = API::toBase( (int)$link['newdata']['archive_time'] * 1000000, 62 );
 
 		// When we know we are adding an archive to a dead url, or merging an archive template to a citation template, we can set the deadurl flag to yes.
 		// In cases where the original URL was no longer visible, like a template being used directly, are the archive URL being used in place of the original, we set the deadurl flag to "bot: unknown" which keeps the URL hidden, if supported.
