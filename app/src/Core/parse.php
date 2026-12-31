@@ -3361,6 +3361,7 @@ class Parser {
 
 			$returnArray['has_archive'] = true;
 
+			$archiveURLTimestamp = $webciteTimestamp = "";
 			// Process all the defined tags
 			foreach ( $this->commObject->config['all_archives'] as $archiveName => $archiveData ) {
 				$archiveName2 = str_replace( " ", "_", $archiveName );
@@ -3392,7 +3393,7 @@ class Parser {
 												case "microepoch":
 													if ( !isset( $decodedTimestamp ) ) {
 														$decodedTimestamp =
-															floor( $returnArray['archive_template']['parameters'][$archiveMap['params'][$paramIndex]]
+															floor( (float)$returnArray['archive_template']['parameters'][$archiveMap['params'][$paramIndex]]
 															);
 													} else $decodedTimestamp = floor( $decodedTimestamp / 1000000 );
 													goto epochCheck;
@@ -3436,7 +3437,7 @@ class Parser {
 													}
 													break;
 											}
-											if ( $decodedTimestamp ) {
+											if ( !empty( $decodedTimestamp ) ) {
 												$tmpAnalysis[$service]['timestamp'] =
 													$decodedTimestamp;
 												$archiveURLTimestamp =
