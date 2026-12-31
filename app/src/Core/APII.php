@@ -4629,7 +4629,6 @@ class API {
 		$data = trim( $data );
 		$xml_parser = xml_parser_create();
 		xml_parse_into_struct( $xml_parser, $data, $vals );
-		xml_parser_free( $xml_parser );
 		$webciteID = false;
 		$webciteURL = false;
 		foreach ( $vals as $val ) {
