@@ -81,13 +81,13 @@ else @define( 'SECONDARYDB', $db );
 
 @define( 'ROOTURL', "http://localhost/" );
 
+require_once $path . '../../vendor/autoload.php';
 require_once $path . 'Core/DB.php';
 
 DB::createConfigurationTable();
 
 require_once $path . 'Core/APII.php';
 
-session_write_close();
 require_once 'Includes/OAuth.php';
 require_once 'Includes/DB2.php';
 require_once 'Includes/User.php';
@@ -158,6 +158,7 @@ if ( !empty( $setupToken ) && isset( $_GET['token'] ) && is_string( $_GET['token
 	header( "Location: setup.php", true, 303 );
 	exit( 0 );
 }
+session_write_close();
 if ( empty( $setupToken ) || !isset( $_SESSION['setupauthorized'] ) || !is_string( $_SESSION['setupauthorized'] ) ||
      !hash_equals( hash( 'sha256', (string)$setupToken ), $_SESSION['setupauthorized'] ) ) {
 	header( "HTTP/2 403 Forbidden", true, 403 );
