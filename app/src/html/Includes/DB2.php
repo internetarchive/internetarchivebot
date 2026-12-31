@@ -24,7 +24,7 @@ class DB2 {
 
 	protected $offloaded;
 
-	protected $offloadedDBs;
+	protected $offloadedDBs = [];
 
 	protected $offloadedTables;
 
@@ -32,9 +32,15 @@ class DB2 {
 
 	public function __construct() {
 		$this->db = mysqli_init();
-		mysqli_real_connect( $this->db, HOST, USER, PASS, DB, PORT, '', ( IABOTDBSSL ?
+		// All other mysqli functions throw an Error for an object that isn't connected, so stop here.
+		if ( !mysqli_real_connect( $this->db, HOST, USER, PASS, DB, PORT, '', ( IABOTDBSSL ?
 			MYSQLI_CLIENT_SSL : 0 )
-		);
+		) ) {
+			error_log( "ERROR " . mysqli_connect_errno() . ": " . mysqli_connect_error() . "\n" );
+			if ( !headers_sent() ) header( "HTTP/2 500 Internal Server Error", true, 500 );
+			echo "Failed to connect to the database.\nIt is vital for the operation of this interface. Exiting...";
+			exit( 10000 );
+		}
 		mysqli_autocommit( $this->db, true );
 		mysqli_set_charset( $this->db, "utf8" );
 		$this->createUserLogTable();
@@ -301,7 +307,7 @@ class DB2 {
 		$returnArray = [];
 		$res = mysqli_query( $this->db,
 			"SELECT * FROM " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_user LEFT JOIN " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_userpreferences ON " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_user.user_link_id=" . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_userpreferences.user_link_id WHERE `user_id` = '" .
-			mysqli_escape_string( $this->db, $userID ) . "' AND `wiki` = '" .
+			mysqli_escape_string( $this->db, $userID ?? '' ) . "' AND `wiki` = '" .
 			mysqli_escape_string( $this->db, $wiki ) . "';"
 		);
 		if ( $res && ( $result = mysqli_fetch_assoc( $res ) ) ) {
@@ -347,7 +353,7 @@ class DB2 {
 	}
 
 	public function sanitize( $text ) {
-		return mysqli_escape_string( $this->db, $text );
+		return mysqli_escape_string( $this->db, $text ?? '' );
 	}
 
 	public function changeUser( $userID, $wiki, $values ) {
@@ -393,18 +399,18 @@ class DB2 {
 	) {
 		return mysqli_query( $this->db,
 			"INSERT INTO " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_userlog ( `wiki`, `locale`, `log_type`, `log_action`, `log_object`, `log_object_text`, `log_user`, `log_from`, `log_to`, `log_reason` ) VALUES ( '" .
-			mysqli_escape_string( $this->db, $wiki ) . "', '" .
+			mysqli_escape_string( $this->db, $wiki ?? '' ) . "', '" .
 			mysqli_escape_string( $this->db, $locale ) . "', '" .
 			mysqli_escape_string( $this->db, $type ) . "', '" .
 			mysqli_escape_string( $this->db, $action ) . "', '" .
-			mysqli_escape_string( $this->db, $object ) . "', '" .
-			mysqli_escape_string( $this->db, $objectText ) . "', '" .
-			mysqli_escape_string( $this->db, $user ) . "', " .
+			mysqli_escape_string( $this->db, $object ?? '' ) . "', '" .
+			mysqli_escape_string( $this->db, $objectText ?? '' ) . "', '" .
+			mysqli_escape_string( $this->db, $user ?? '' ) . "', " .
 			( !is_null( $from ) ? "'" . mysqli_escape_string( $this->db, $from ) . "'" : "DEFAULT" ) .
 			", " .
 			( !is_null( $to ) ? "'" . mysqli_escape_string( $this->db, $to ) . "'" : "DEFAULT" ) .
 			", '" .
-			mysqli_escape_string( $this->db, $reason ) . "' );"
+			mysqli_escape_string( $this->db, $reason ?? '' ) . "' );"
 		);
 	}
 
@@ -412,8 +418,8 @@ class DB2 {
 		return mysqli_query( $this->db,
 			"INSERT INTO " . DB::quoteIdentifier( SECONDARYDB ) . ".externallinks_fpreports ( `wiki`, `report_url_id`, `report_user_id`, `report_version`, `report_error` ) VALUES ( '" .
 			mysqli_escape_string( $this->db, $wiki ) . "', '" .
-			mysqli_escape_string( $this->db, $urlID ) . "', '" .
-			mysqli_escape_string( $this->db, $user ) . "', '" .
+			mysqli_escape_string( $this->db, $urlID ?? '' ) . "', '" .
+			mysqli_escape_string( $this->db, $user ?? '' ) . "', '" .
 			mysqli_escape_string( $this->db, $version ) . "', '" .
 			mysqli_escape_string( $this->db, $error ) . "' );"
 		);
@@ -445,7 +451,7 @@ class DB2 {
 			}
 		}
 		$response = mysqli_query( $this->db, $query );
-		if ( $response === false && $this->getError() == 2006 ) {
+		if ( $response === false && $this->isConnectionLost( $this->getError() ) ) {
 			$this->reconnect();
 			$response = mysqli_query( $this->db, $query );
 			if ( $response === false ) {
@@ -469,7 +475,7 @@ class DB2 {
 		for ( $attempt = 0; $attempt < 2; $attempt++ ) {
 			$statement = mysqli_prepare( $this->db, $query );
 			if ( $statement === false ) {
-				if ( $attempt == 0 && $this->getError() == 2006 ) {
+				if ( $attempt == 0 && $this->isConnectionLost( $this->getError() ) ) {
 					$this->reconnect();
 
 					continue;
@@ -500,7 +506,7 @@ class DB2 {
 			$error = mysqli_stmt_errno( $statement );
 			$errorText = mysqli_stmt_error( $statement );
 			mysqli_stmt_close( $statement );
-			if ( $attempt == 0 && $error == 2006 ) {
+			if ( $attempt == 0 && $this->isConnectionLost( $error ) ) {
 				$this->reconnect();
 
 				continue;
@@ -519,13 +525,25 @@ class DB2 {
 		else return mysqli_error( $this->db );
 	}
 
+	// 2006 means that the server has gone away.  Since PHP 8.4 it's 4031 if a newer MySQL server closed an idle connection.
+	private function isConnectionLost( $error ) {
+		return $error == 2006 || $error == 4031;
+	}
+
 	public function reconnect() {
-		mysqli_close( $this->db );
-		$this->db = mysqli_init();
-		mysqli_real_connect( $this->db, HOST, USER, PASS, DB, PORT, '', ( IABOTDBSSL ?
+		$db = mysqli_init();
+		if ( !mysqli_real_connect( $db, HOST, USER, PASS, DB, PORT, '', ( IABOTDBSSL ?
 			MYSQLI_CLIENT_SSL : 0
 		)
-		);
+		) ) {
+			// Keep the old connection.  Queries on it fail, which gets reported and tries to connect again, while all
+			// mysqli functions throw an Error for an object that was never connected.
+			error_log( "ERROR " . mysqli_connect_errno() . ": " . mysqli_connect_error() . "\n" );
+
+			return;
+		}
+		mysqli_close( $this->db );
+		$this->db = $db;
 		mysqli_autocommit( $this->db, true );
 		mysqli_set_charset( $this->db, "utf8" );
 	}
