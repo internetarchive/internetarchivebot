@@ -18,10 +18,16 @@
 	along with InternetArchiveBot.  If not, see <https://www.gnu.org/licenses/agpl-3.0.html>.
 */
 
-class Session {
+class Session implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface {
 
 	protected static $cookieSent = false;
 	protected $sessionDBObject = false;
+	protected $sessionRawKey;
+	protected $read_stmt;
+	protected $key_stmt;
+	protected $w_stmt;
+	protected $delete_stmt;
+	protected $gc_stmt;
 
 	public function __construct() {
 		global $sessionHttpOnly, $sessionLifeTime, $sessionSecure, $sessionUseDB;
@@ -31,28 +37,8 @@ class Session {
 		@ini_set( "session.cookie_httponly", $sessionHttpOnly );
 
 		if ( $sessionUseDB !== false ) {
-			// set our custom session functions.
-			@session_set_save_handler( [ $this, 'open' ], [ $this, 'close' ], [ $this, 'read' ], [ $this, 'write' ],
-			                           [ $this, 'destroy' ], [ $this, 'gc' ]
-			);
-
-			// the following prevents unexpected effects when using objects as save handlers
-			register_shutdown_function( 'session_write_close' );
-
-			// Hash algorithm to use for the session. (use hash_algos() to get a list of available hashes.)
-			$session_hash = 'sha512';
-
-			// Check if hash is available
-			if ( in_array( $session_hash, hash_algos() ) ) {
-				// Set the has function.
-				@ini_set( 'session.hash_function', $session_hash );
-			}
-			// How many bits per character of the hash.
-			// The possible values are '4' (0-9, a-f), '5' (0-9, a-v), and '6' (0-9, a-z, A-Z, "-", ",").
-			@ini_set( 'session.hash_bits_per_character', 5 );
-
-			// Force the session to only use cookies, not URL variables.
-			@ini_set( 'session.use_only_cookies', 1 );
+			// Save the session with the functions of this class, at the latest when the script ends.
+			@session_set_save_handler( $this, true );
 		}
 
 		@session_name( "IABotManagementConsole" );
@@ -96,6 +82,8 @@ class Session {
 		global $sessionHttpOnly, $sessionLifeTime, $sessionSecure;
 
 		@session_start();
+		// Go on without a session if it couldn't be started.  The user counts as logged out then.
+		if ( !isset( $_SESSION ) ) $_SESSION = [];
 
 		/*
 		header( 'Cache-Control: no-store, must-revalidate', true );
@@ -125,14 +113,22 @@ class Session {
 		*/
 	}
 
-	public function open() {
+	public function open( $path, $name ): bool {
 		global $sessionDB, $sessionHost, $sessionPort, $sessionPass, $sessionUser, $sessionSSL;
 
+		// The session starts before Core/init.php is loaded.  Errors are handled here, so don't let mysqli throw them.
+		mysqli_report( MYSQLI_REPORT_OFF );
+
 		$this->sessionDBObject = mysqli_init();
-		mysqli_real_connect( $this->sessionDBObject, $sessionHost, $sessionUser, $sessionPass, $sessionDB, $sessionPort,
-		                     '', ( $sessionSSL ?
+		if ( !mysqli_real_connect( $this->sessionDBObject, $sessionHost, $sessionUser, $sessionPass, $sessionDB,
+		                           $sessionPort, '', ( $sessionSSL ?
 				MYSQLI_CLIENT_SSL : 0 )
-		);
+		) ) {
+			error_log( "Session database: ERROR " . mysqli_connect_errno() . ": " . mysqli_connect_error() );
+			$this->sessionDBObject = false;
+
+			return false;
+		}
 		mysqli_autocommit( $this->sessionDBObject, true );
 		mysqli_set_charset( $this->sessionDBObject, "utf8" );
 
@@ -150,33 +146,70 @@ class Session {
 							"
 		)
 		) {
-			return false;
+			return $this->logFailure();
 		}
 
 		return true;
 	}
 
-	public function close() {
-		mysqli_close( $this->sessionDBObject );
+	// PHP doesn't log what goes wrong in here, because the session is started with @.
+	private function logFailure() {
+		error_log( "Session database: ERROR " . mysqli_errno( $this->sessionDBObject ) . ": " .
+		           mysqli_error( $this->sessionDBObject )
+		);
+
+		return false;
+	}
+
+	public function close(): bool {
+		// PHP also calls this when the database couldn't be opened.
+		if ( $this->sessionDBObject ) mysqli_close( $this->sessionDBObject );
+		$this->sessionDBObject = false;
 		unset( $this->read_stmt, $this->key_stmt, $this->w_stmt, $this->delete_stmt, $this->gc_stmt );
 
 		return true;
 	}
 
-	public function read( $id ) {
+	public function create_sid(): string {
+		return session_create_id();
+	}
+
+	// With session.use_strict_mode, which is on by default since PHP 8.6, PHP only continues sessions that we know, and
+	// gives everybody else a new ID.
+	public function validateId( $id ): bool {
+		$statement =
+			mysqli_prepare( $this->sessionDBObject, "SELECT id FROM externallinks_sessions WHERE id = ? LIMIT 1" );
+		if ( !$statement ) return $this->logFailure();
+		mysqli_stmt_bind_param( $statement, 's', $id );
+		if ( !mysqli_stmt_execute( $statement ) || !mysqli_stmt_store_result( $statement ) ) return $this->logFailure();
+
+		return mysqli_stmt_num_rows( $statement ) == 1;
+	}
+
+	// PHP calls this instead of write() when the data hasn't changed.  The time has to be updated all the same.
+	public function updateTimestamp( $id, $data ): bool {
+		return $this->write( $id, $data );
+	}
+
+	// Returns an empty string for a new session, and false if the session couldn't be read.  In that case PHP doesn't
+	// start the session, so what's stored isn't overwritten with an empty one.
+	public function read( $id ): string|false {
 		if ( !isset( $this->read_stmt ) ) {
 			$this->read_stmt =
 				mysqli_prepare( $this->sessionDBObject, "SELECT data FROM externallinks_sessions WHERE id = ? LIMIT 1"
 				);
 		}
+		if ( !$this->read_stmt ) return $this->logFailure();
 		mysqli_stmt_bind_param( $this->read_stmt, 's', $id );
-		mysqli_stmt_execute( $this->read_stmt );
-		mysqli_stmt_store_result( $this->read_stmt );
+		if ( !mysqli_stmt_execute( $this->read_stmt ) || !mysqli_stmt_store_result( $this->read_stmt ) ) {
+			return $this->logFailure();
+		}
 		mysqli_stmt_bind_result( $this->read_stmt, $data );
 		mysqli_stmt_fetch( $this->read_stmt );
 
 		$key = $this->getkey( $id );
-		$data = $this->decrypt( $data, $key );
+		if ( $key === false ) return false;
+		$data = $this->decrypt( $data ?? '', $key );
 
 		return $data;
 	}
@@ -188,9 +221,11 @@ class Session {
 				                "SELECT session_key FROM externallinks_sessions WHERE id = ? LIMIT 1"
 				);
 		}
+		if ( !$this->key_stmt ) return $this->logFailure();
 		mysqli_stmt_bind_param( $this->key_stmt, 's', $id );
-		mysqli_stmt_execute( $this->key_stmt );
-		mysqli_stmt_store_result( $this->key_stmt );
+		if ( !mysqli_stmt_execute( $this->key_stmt ) || !mysqli_stmt_store_result( $this->key_stmt ) ) {
+			return $this->logFailure();
+		}
 		if ( $this->key_stmt->num_rows == 1 ) {
 			mysqli_stmt_bind_result( $this->key_stmt, $key );
 			mysqli_stmt_fetch( $this->key_stmt );
@@ -218,9 +253,10 @@ class Session {
 		return $decrypted;
 	}
 
-	public function write( $id, $data ) {
+	public function write( $id, $data ): bool {
 		// Get unique key
 		$key = $this->getkey( $id );
+		if ( $key === false ) return false;
 		// Encrypt the data
 		$data = $this->encrypt( $data, $key );
 
@@ -232,8 +268,9 @@ class Session {
 			);
 		}
 
+		if ( !$this->w_stmt ) return $this->logFailure();
 		mysqli_stmt_bind_param( $this->w_stmt, 'siss', $id, $time, $data, $this->sessionRawKey );
-		mysqli_stmt_execute( $this->w_stmt );
+		if ( !mysqli_stmt_execute( $this->w_stmt ) ) return $this->logFailure();
 
 		return true;
 	}
@@ -249,26 +286,28 @@ class Session {
 		return $encrypted;
 	}
 
-	public function destroy( $id ) {
+	public function destroy( $id ): bool {
 		if ( !isset( $this->delete_stmt ) ) {
 			$this->delete_stmt =
 				mysqli_prepare( $this->sessionDBObject, "DELETE FROM externallinks_sessions WHERE id = ?" );
 		}
+		if ( !$this->delete_stmt ) return $this->logFailure();
 		mysqli_stmt_bind_param( $this->delete_stmt, 's', $id );
-		mysqli_stmt_execute( $this->delete_stmt );
+		if ( !mysqli_stmt_execute( $this->delete_stmt ) ) return $this->logFailure();
 
 		return true;
 	}
 
-	public function gc( $max ) {
+	public function gc( $max ): int|false {
 		if ( !isset( $this->gc_stmt ) ) {
 			$this->gc_stmt =
 				mysqli_prepare( $this->sessionDBObject, "DELETE FROM externallinks_sessions WHERE set_time < ?" );
 		}
 		$old = time() - $max;
+		if ( !$this->gc_stmt ) return $this->logFailure();
 		mysqli_stmt_bind_param( $this->gc_stmt, 's', $old );
-		mysqli_stmt_execute( $this->gc_stmt );
+		if ( !mysqli_stmt_execute( $this->gc_stmt ) ) return $this->logFailure();
 
-		return true;
+		return mysqli_stmt_affected_rows( $this->gc_stmt );
 	}
 }
