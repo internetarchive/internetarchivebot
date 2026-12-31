@@ -1408,12 +1408,16 @@ function invokeBot( &$jsonOut = false ) {
 	define( 'REQUESTEDBY', $userObject->getUsername() );
 
 	$runpage = DB::getConfiguration( WIKIPEDIA, "wikiconfig", "runpage" );
+	$revID = false;
 	if ( $runpage == "enable" ) {
+		// What API::edit() prints for the bot's log would make the JSON answer unreadable.
+		ob_start();
 		$revID =
 			API::edit( $loadedArguments['page'], $loadedArguments['text'], $loadedArguments['summary'], $minor,
 			           $timestamp,
 			           true, false, "", $error, $keys
 			);
+		ob_end_clean();
 
 		if ( $revID ) {
 			$jsonOut['result'] = "success";

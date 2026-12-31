@@ -117,6 +117,9 @@ class OAuth {
 					define( 'ACCESSTOKEN', $_SESSION["{$useKeys}accesstokenKey"] );
 					define( 'ACCESSSECRET', $_SESSION["{$useKeys}accesstokenSecret"] );
 					define( 'USERNAME', $_SESSION['username'] );
+				} else {
+					// An API client that authenticated in an earlier request and sent the session's cookie.
+					define( 'USERNAME', $_SESSION['username'] );
 				}
 			}
 		}
