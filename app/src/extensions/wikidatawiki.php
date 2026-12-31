@@ -823,7 +823,7 @@ class wikidatawikiAPI extends API {
 		);
 		$data = curl_exec( self::$globalCurl_handle );
 		$data = json_decode( $data, true );
-		$post['token'] = $data['query']['tokens']['csrftoken'];
+		$post['token'] = $data['query']['tokens']['csrftoken'] ?? null;
 		curl_setopt( self::$globalCurl_handle, CURLOPT_HTTPGET, 0 );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_POST, 1 );
 		curl_setopt( self::$globalCurl_handle, CURLOPT_POSTFIELDS, $post );
@@ -834,7 +834,7 @@ class wikidatawikiAPI extends API {
 		$data = json_decode( $data2, true );
 		if ( isset( $data['success'] ) && $data['success'] == 1 && !isset( $data['entity']['nochange'] ) ) {
 			return $data['entity']['lastrevid'];
-		} elseif ( isset( $data['error'] ) ) {
+		} elseif ( isset( $data['error']['code'] ) ) {
 			$error = "{$data['error']['code']}: {$data['error']['info']}";
 			echo "EDIT ERROR: $error\n";
 			DB::logEditFailure( $qid, $text, $error );

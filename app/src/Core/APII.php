@@ -1433,7 +1433,7 @@ class API {
 			$data = self::makeHTTPRequest( API, $params, false, true, [], [], $metricsArray, 1 );
 			if ( !is_string( $data ) ) return false;
 			$data = json_decode( $data, true );
-			if ( isset( $data['error'] ) && $data['error']['code'] == 'badvalue' ) {
+			if ( ( $data['error']['code'] ?? '' ) == 'badvalue' ) {
 				return false;
 			}
 			if ( empty( $data['sitematrix'] ) || !is_array( $data['sitematrix'] ) ) return false;
@@ -1966,7 +1966,7 @@ class API {
 		];
 		$data = self::makeHTTPRequest( API, $params, false, true, $keys, [], $metricsArray );
 		$data = json_decode( $data, true );
-		$post['token'] = $data['query']['tokens']['csrftoken'];
+		$post['token'] = $data['query']['tokens']['csrftoken'] ?? null;
 		repeatEditRequest:
 		$metricsArray = [
 			'name' => WIKIFARM,
@@ -1988,7 +1988,7 @@ class API {
 			}
 
 			return $data['edit']['newrevid'];
-		} elseif ( isset( $data['error'] ) ) {
+		} elseif ( isset( $data['error']['code'] ) ) {
 			$error = "{$data['error']['code']}: ";
 			if ( $data['error']['code'] == "spamblacklist" &&
 			     !empty( $data['error']['spamblacklist']['matches'] ) &&
@@ -2746,9 +2746,10 @@ class API {
 		$data = self::makeHTTPRequest( $queryURL, [], false, false, [], [], $metricsArray, 10 );
 		if ( $data == "cant connect db" ) return false;
 		$data = json_decode( $data, true );
-		DB::accessArchiveCache( $url, serialize( $data['status'] < 400 ) );
+		$exists = ( $data['status'] ?? null ) < 400;
+		DB::accessArchiveCache( $url, serialize( $exists ) );
 
-		return $data['status'] < 400;
+		return $exists;
 	}
 
 	/**
