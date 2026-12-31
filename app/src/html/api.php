@@ -31,8 +31,6 @@ $userCache = [];
 new Wikimedia\DeadlinkChecker\CheckIfDead();
 if ( $clearChecksum ) invalidateChecksum();
 
-use ForceUTF8\Encoding;
-
 // workaround for broken PHPstorm
 // Do some POST cleanup to convert everything to a newline.
 $_POST = str_ireplace( "%0D%0A", "%0A", file_get_contents( 'php://input' ) );
@@ -216,8 +214,16 @@ if ( ( $out = json_encode( $jsonOut, JSON_PRETTY_PRINT ) ) === false ) {
 die( $out );
 
 function json_prepare_array( $dat ) {
-	if ( is_string( $dat ) )
-		return Encoding::toUTF8( $dat );
+	if ( is_string( $dat ) ) {
+		// Leave everything alone that looks like a UTF-8 character.  Any other byte is taken for Windows-1252.
+		return preg_replace_callback(
+			'/[\xC0-\xDF][\x80-\xBF]|[\xE0-\xEF][\x80-\xBF]{2}|[\xF0-\xF7][\x80-\xBF]{3}|([\x80-\xFF])/',
+			function ( $match ) {
+				return isset( $match[1] ) ? mb_convert_encoding( $match[1], 'UTF-8', 'Windows-1252' ) : $match[0];
+			},
+			$dat
+		);
+	}
 	if ( !is_array( $dat ) )
 		return $dat;
 	$ret = [];
