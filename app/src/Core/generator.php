@@ -894,12 +894,20 @@ class DataGenerator {
 	public static function str_replace( $search, $replace, $subject, &$count = null, $limit = -1, $offset = 0,
 	                                    $replaceOn = null
 	) {
+		// PHP finds an empty string everywhere, but there is nothing to replace.
+		if ( $search === "" ) {
+			$count = 0;
+
+			return $replaceOn ?? $subject;
+		}
 		if ( !is_null( $replaceOn ) ) {
 			$searchCounter = 0;
 			$t1Offset = -1;
-			if ( ( $tenAfter = substr( $subject, $offset + strlen( $search ), 10 ) ) !== false ) {
+			if ( $offset + strlen( $search ) <= strlen( $subject ) ) {
+				$tenAfter = substr( $subject, $offset + strlen( $search ), 10 );
 				$t1Offset = strpos( $replaceOn, $search . $tenAfter );
-			} elseif ( $offset - 10 > -1 && ( $tenBefore = substr( $subject, $offset - 10, 10 ) ) !== false ) {
+			} elseif ( $offset - 10 > -1 && $offset - 10 <= strlen( $subject ) ) {
+				$tenBefore = substr( $subject, $offset - 10, 10 );
 				$t1Offset = strpos( $replaceOn, $tenBefore . $search ) + 10;
 			}
 
