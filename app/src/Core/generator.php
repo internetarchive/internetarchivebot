@@ -376,7 +376,7 @@ class DataGenerator {
 				if ( $bestMatches['default'] > 1 ) return $toTest['default']['template_map'];
 			}
 
-			$mostMatches = @max( $bestMatches );
+			$mostMatches = empty( $bestMatches ) ? false : max( $bestMatches );
 			if ( $mostMatches === false ) return [];
 			else {
 				$bestMatch = array_search( $mostMatches, $bestMatches );
@@ -468,7 +468,7 @@ class DataGenerator {
 			$regex = self::fetchTemplateRegex( $tArray );
 			// Clear the existing archive, dead, and ignore tags from the remainder.
 			// Why ignore?  It gives a visible indication that there's a bug in IABot.
-			$remainder = trim( preg_replace( $regex, "", $mArray['remainder'] ) );
+			$remainder = trim( preg_replace( $regex, "", $mArray['remainder'] ) ?? "" );
 			if ( isset( $mArray['archive_string'] ) ) {
 				$remainder =
 					trim( str_replace( $mArray['archive_string'], "", $remainder ) );
@@ -515,7 +515,7 @@ class DataGenerator {
 				$regex = self::fetchTemplateRegex( $tArray );
 				// Clear the existing archive, dead, and ignore tags from the remainder.
 				// Why ignore?  It gives a visible indication that there's a bug in IABot.
-				$remainder = trim( preg_replace( $regex, "", $mArray['remainder'] ) );
+				$remainder = trim( preg_replace( $regex, "", $mArray['remainder'] ) ?? "" );
 				// Clear the archive string if it exists
 				if ( isset( $mArray['archive_string'] ) ) $remainder =
 					str_replace( $mArray['archive_string'], "", $remainder );
@@ -528,19 +528,19 @@ class DataGenerator {
 					// For other archives that don't have archive templates or there is no suitable template, replace directly.
 					if ( $tlink['is_archive'] === false && $mArray['is_archive'] === true ) {
 						$ttout =
-							str_replace( $mArray['original_url'],
+							str_replace( $mArray['original_url'] ?? "",
 							             DataGenerator::wikiSyntaxSanitize( $mArray['archive_url'] ),
 							             $ttout
 							);
 					} elseif ( $tlink['is_archive'] === true && $mArray['is_archive'] === true ) {
 						$ttout =
-							str_replace( $mArray['old_archive'],
+							str_replace( $mArray['old_archive'] ?? "",
 							             DataGenerator::wikiSyntaxSanitize( $mArray['archive_url'] ),
 							             $ttout
 							);
 					} elseif ( $tlink['is_archive'] === true && $mArray['is_archive'] === false ) {
 						$ttout =
-							str_replace( $mArray['old_archive'], DataGenerator::wikiSyntaxSanitize( $mArray['url'] ),
+							str_replace( $mArray['old_archive'] ?? "", DataGenerator::wikiSyntaxSanitize( $mArray['url'] ),
 							             $ttout
 							);
 					}
@@ -600,7 +600,7 @@ class DataGenerator {
 						}
 						if ( $tlink['has_archive'] === true && $tlink['archive_type'] == "link" ) {
 							$ttout =
-								str_replace( $mArray['old_archive'],
+								str_replace( $mArray['old_archive'] ?? "",
 								             DataGenerator::wikiSyntaxSanitize( $mArray['archive_url'] ),
 								             $ttout
 								);
@@ -734,7 +734,7 @@ class DataGenerator {
 						             $out
 						);
 				} else $out =
-					str_replace( $mArray['original_url'], DataGenerator::wikiSyntaxSanitize( $mArray['archive_url'] ),
+					str_replace( $mArray['original_url'] ?? "", DataGenerator::wikiSyntaxSanitize( $mArray['archive_url'] ),
 					             $out
 					);
 			}
@@ -1337,6 +1337,8 @@ class DataGenerator {
 			if ( in_array( $category, [ 'paywall', 'titlelink', 'doi', 'isbn', 'page' ] ) ) continue;
 			$categoryIndex = 0;
 			do {
+				// The first entries can be missing when their parameters turned out to have another use.
+				if ( !isset( $categoryData[$categoryIndex] ) ) goto genCiteLoopBreakout;
 				if ( is_array( $categoryData[$categoryIndex] ) ) $dataIndex = $categoryData[$categoryIndex]['index'];
 				else $dataIndex = $categoryData[$categoryIndex];
 
