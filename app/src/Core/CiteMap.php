@@ -139,7 +139,7 @@ class CiteMap {
 		],
 		'@vefsafn'           => [
 			'archive_url' => [
-				'value'    => 'http://wayback.vefsafn.is/wayback/{archivetimestamp:%Y%m%d%H%M%S}/{url}',
+				'value'    => 'https://vefsafn.is/is/{archivetimestamp:%Y%m%d%H%M%S}/{url}',
 				'requires' => [ 'archive_date', 'url' ]
 			]
 		],
