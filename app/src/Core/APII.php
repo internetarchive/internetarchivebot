@@ -1205,7 +1205,7 @@ class API {
 		if ( $header !== false ) {
 			$header = json_decode( $header );
 		}
-		if ( !is_object( $header ) || $header->typ !== 'JWT' || $header->alg !== 'HS256' ) {
+		if ( !is_object( $header ) || ( $header->typ ?? '' ) !== 'JWT' || ( $header->alg ?? '' ) !== 'HS256' ) {
 			$error = 'Invalid header in identify response: ' . htmlspecialchars( $data );
 			goto loginerror;
 		}

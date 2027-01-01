@@ -187,7 +187,7 @@ class OAuth {
 		} while ( $requestInfo['redirect_count'] > 0 );
 
 		if ( is_object( $token ) && isset( $token->error ) ) {
-			$this->OAuthErrorMessage = 'Error retrieving token: ' . $token->error . ': ' . $token->message;
+			$this->OAuthErrorMessage = 'Error retrieving token: ' . $token->error . ': ' . ( $token->message ?? '' );
 			$this->clearTokens();
 
 			return false;
@@ -279,6 +279,7 @@ class OAuth {
 					'oauth_signature'        => $arguments['oauth_signature']
 				];
 			} elseif ( $arguments ) {
+				$headerArr = [];
 				$this->OAuthErrorMessage = 'Missing argument detected while attempting to identify';
 			} else {
 				$headerArr = [
@@ -336,7 +337,7 @@ class OAuth {
 
 				return $this->identify( false, false, $curlInfo['url'] );
 			} elseif ( $err->error === 'mwoauth-oauth-exception' ) {
-				$this->OAuthErrorMessage = $err->message;
+				$this->OAuthErrorMessage = $err->message ?? '';
 				$this->clearTokens();
 
 				return false;
@@ -363,7 +364,7 @@ class OAuth {
 		if ( $header !== false ) {
 			$header = json_decode( $header );
 		}
-		if ( !is_object( $header ) || $header->typ !== 'JWT' || $header->alg !== 'HS256' ) {
+		if ( !is_object( $header ) || ( $header->typ ?? '' ) !== 'JWT' || ( $header->alg ?? '' ) !== 'HS256' ) {
 			$this->OAuthErrorMessage = 'Invalid header in identify response: ' . htmlspecialchars( $data );
 			$this->clearTokens();
 
@@ -556,7 +557,7 @@ class OAuth {
 		} while ( $requestInfo['redirect_count'] > 0 );
 
 		if ( is_object( $token ) && isset( $token->error ) ) {
-			$this->OAuthErrorMessage = 'Error retrieving token: ' . $token->error . ': ' . $token->message;
+			$this->OAuthErrorMessage = 'Error retrieving token: ' . $token->error . ': ' . ( $token->message ?? '' );
 			$this->clearTokens();
 
 			return false;
