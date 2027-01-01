@@ -4320,6 +4320,14 @@ class Parser {
 		if ( $link['is_archive'] && $link['archive_type'] == 'invalid' && isset( $link['archive_partially_validated'] ) )
 			return false;
 
+		// Outside references, an archive template right after a link stays with it.
+		$updateTemplate = !$link['is_reference'] && $link['link_type'] == "link" && isset( $link['archive_template'] ) &&
+		                  !isset( $link['archive_string'] );
+		// When only the address of its archive is outdated, such a link or a plain archive link keeps the archive it has.
+		$keepArchive = ( $updateTemplate || ( $link['link_type'] == "link" && $link['is_archive'] === true ) ) &&
+		               isset( $link['convert_archive_url'] ) && !isset( $link['invalid_archive'] );
+		if ( $keepArchive ) $temp = [ 'archive_url' => $link['archive_url'], 'archive_time' => $link['archive_time'] ];
+
 		// The initial assumption is that we are adding an archive to a URL.
 		$modifiedLinks["$tid:$id"]['type'] = "addarchive";
 		$modifiedLinks["$tid:$id"]['link'] = $link['url'];
@@ -4346,11 +4354,13 @@ class Parser {
 		                    $link['link_type'] == "template";
 
 		// Set the archive template bit
-		$useArchiveGenerator = $link['is_reference'] &&
+		$useArchiveGenerator = ( $link['is_reference'] || $updateTemplate ) &&
 		                       $link['is_archive'] === false && $link['link_type'] != "stray";
 
-		// Only replace plain links outside references.
-		$usePlainLink = !$link['is_reference'] && $link['link_type'] == "link";
+		// Outside references, replace plain links.  Inside references, only update the address of a plain archive link that has
+		// no tags, because tags after the reference count for every link in it.
+		if ( $link['is_reference'] ) $usePlainLink = $keepArchive && trim( $link['remainder'] ) === "";
+		else $usePlainLink = $link['link_type'] == "link" && !$updateTemplate;
 
 		if ( !$useCiteGenerator || !$this->generator->generateNewCitationTemplate( $link ) ) {
 			if ( !$useArchiveGenerator || !$this->generator->generateNewArchiveTemplate( $link, $temp ) ) {
@@ -4363,6 +4373,8 @@ class Parser {
 					$link['newdata']['archive_type'] = "link";
 					$link['newdata']['is_archive'] = true;
 					$link['newdata']['tagged_dead'] = false;
+					// The fragment stays in the text when an archive link gets a new address.
+					if ( $link['is_archive'] === true ) $link['newdata']['archive_url'] = $temp['archive_url'];
 				}
 			} else {
 				if ( empty( $link['newdata']['archive_type'] ) || $useCiteGenerator ) {
