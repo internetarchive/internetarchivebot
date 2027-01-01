@@ -13,9 +13,10 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Show everything PHP has to say, so that outdated calls come to light.
+# Show everything PHP has to say, so that what a later PHP version drops or turns into an error comes to light.
 PHP_OPTIONS = ["-d", "error_reporting=-1", "-d", "display_errors=1"]
-DEPRECATED = re.compile(rb"^(?:PHP |\[[^]\n]*\] PHP )?Deprecated: ", re.MULTILINE)
+OUTDATED = re.compile(rb"^(?:PHP |\[[^]\n]*\] PHP )?(?:Deprecated: |Warning: +(Undefined) (?:variable|property)\b)",
+                      re.MULTILINE)
 
 
 def positive_seconds(value):
@@ -44,12 +45,13 @@ def run_test(php, path, timeout, options=()):
         output.seek(0)
         printed = output.read()
         logged = log.read()
-    if DEPRECATED.search(logged) and not DEPRECATED.search(printed):
+    if OUTDATED.search(logged) and not OUTDATED.search(printed):
         printed += logged
     sys.stdout.buffer.write(printed)
     sys.stdout.flush()
-    if error is None and DEPRECATED.search(printed):
-        return "FAILED (uses something outdated)"
+    found = OUTDATED.search(printed)
+    if error is None and found:
+        return "FAILED (reads something undefined)" if found[1] else "FAILED (uses something outdated)"
     return error
 
 

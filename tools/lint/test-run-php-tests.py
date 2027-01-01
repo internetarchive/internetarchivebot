@@ -61,6 +61,16 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("Function strftime() is deprecated", result.stdout)
         self.assertIn("b.php: PASS", result.stdout)
 
+    def test_undefined_variable_is_failure(self):
+        self.add_test("a.php", "print('\\nWarning: Undefined variable $x in a.php on line 1')")
+        self.add_test("b.php", "print('\\nWarning: Undefined property: A::$x in b.php on line 1')")
+        self.add_test("c.php", "print('\\nWarning: Undefined array key 1 in c.php on line 1')")
+        result = self.run_tests()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("a.php: FAILED (reads something undefined)", result.stdout)
+        self.assertIn("b.php: FAILED (reads something undefined)", result.stdout)
+        self.assertIn("c.php: PASS", result.stdout)
+
     def test_signal_is_failure(self):
         self.add_test("signal.php", "import os, signal\nos.kill(os.getpid(), signal.SIGTERM)")
         result = self.run_tests()

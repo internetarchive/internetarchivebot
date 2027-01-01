@@ -3,7 +3,8 @@
 All standalone tests must pass on PHP 8.4 and every newer PHP version. GitHub
 Actions runs the complete suite independently on each version. A test also
 fails when PHP reports that it uses something outdated ("Deprecated"), because
-a later PHP version will drop it.
+a later PHP version will drop it, or that it reads a variable or property that
+doesn't exist, because PHP 9 turns that into an error.
 
 Run from the repository root with PHP and Python 3 installed:
 
