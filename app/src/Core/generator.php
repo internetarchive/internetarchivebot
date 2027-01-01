@@ -468,7 +468,7 @@ class DataGenerator {
 			$regex = self::fetchTemplateRegex( $tArray );
 			// Clear the existing archive, dead, and ignore tags from the remainder.
 			// Why ignore?  It gives a visible indication that there's a bug in IABot.
-			$remainder = trim( preg_replace( $regex, "", $mArray['remainder'] ) );
+			$remainder = self::clearTags( $regex, $mArray['remainder'] );
 			if ( isset( $mArray['archive_string'] ) ) {
 				$remainder =
 					trim( str_replace( $mArray['archive_string'], "", $remainder ) );
@@ -478,7 +478,7 @@ class DataGenerator {
 		// For references...
 		if ( $link['link_type'] == "reference" ) {
 			// If we have a multiline reference then make sure the ref tags have a line break.
-			if ( strpos( $link['reference']['open'], "<ref" ) === false ) $refMultiline = true;
+			if ( stripos( $link['reference']['open'], "<ref" ) === false ) $refMultiline = true;
 			else $refMultiline = false;
 			// Build the opening reference tag with parameters, when dealing with references.
 			if ( $refMultiline ) $out .= "{$link['reference']['open']}\n";
@@ -515,10 +515,10 @@ class DataGenerator {
 				$regex = self::fetchTemplateRegex( $tArray );
 				// Clear the existing archive, dead, and ignore tags from the remainder.
 				// Why ignore?  It gives a visible indication that there's a bug in IABot.
-				$remainder = trim( preg_replace( $regex, "", $mArray['remainder'] ) );
+				$remainder = self::clearTags( $regex, $mArray['remainder'] );
 				// Clear the archive string if it exists
 				if ( isset( $mArray['archive_string'] ) ) $remainder =
-					str_replace( $mArray['archive_string'], "", $remainder );
+					str_replace( $mArray['archive_string'], "", ltrim( $remainder ) );
 				// If handling a plain link, or a plain archive link...
 				if ( $mArray['link_type'] == "link" ||
 				    ( $mArray['is_archive'] === true && $mArray['archive_type'] == "link" )
@@ -535,7 +535,7 @@ class DataGenerator {
 					} elseif ( $tlink['is_archive'] === true && $mArray['is_archive'] === true ) {
 						$ttout =
 							str_replace( $mArray['old_archive'],
-							             DataGenerator::wikiSyntaxSanitize( $mArray['archive_url'] ),
+							             self::updateAddress( $mArray['old_archive'], $mArray['archive_url'] ),
 							             $ttout
 							);
 					} elseif ( $tlink['is_archive'] === true && $mArray['is_archive'] === false ) {
@@ -719,8 +719,7 @@ class DataGenerator {
 		// Add the archive if needed.
 		if ( $mArray['has_archive'] === true ) {
 			if ( $mArray['archive_type'] == "template" ) {
-				if ( !isset( $mArray['old_archive'] ) ) $out .= " ";
-				$out .= "{{" . $mArray['archive_template']['name'];
+				$out .= " {{" . $mArray['archive_template']['name'];
 				foreach ( $mArray['archive_template']['parameters'] as $parameter => $value ) {
 					$out .= "|$parameter=$value ";
 				}
@@ -730,7 +729,7 @@ class DataGenerator {
 				if ( isset( $mArray['old_archive'] ) ) {
 					$out =
 						str_replace( $mArray['old_archive'],
-						             DataGenerator::wikiSyntaxSanitize( $mArray['archive_url'] ),
+						             self::updateAddress( $mArray['old_archive'], $mArray['archive_url'] ),
 						             $out
 						);
 				} else $out =
@@ -741,6 +740,52 @@ class DataGenerator {
 		}
 
 		return $out;
+	}
+
+	/**
+	 * Clear tags from the text after a source, and keep the space between the source and the rest of that text.
+	 *
+	 * @param string $regex Regex that matches the tags
+	 * @param string $remainder Text after the source
+	 *
+	 * @static
+	 * @access    protected
+	 * @return string Text without the tags
+	 * @author    Maximilian Doerr (Cyberpower678)
+	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
+	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 */
+	protected static function clearTags( $regex, $remainder ) {
+		$remainder = rtrim( preg_replace( $regex, "", $remainder ) ?? $remainder );
+		$text = ltrim( $remainder );
+
+		return $text !== "" && $text !== $remainder ? " $text" : $text;
+	}
+
+	/**
+	 * Get the new address for a plain archive link.  The URL of the archived page stays as it is written in the text, because
+	 * the text may use another encoding or templates in it, or have punctuation right after it.
+	 *
+	 * @param string $old Address of the archive as it is written in the text
+	 * @param string $new New address
+	 *
+	 * @static
+	 * @access    protected
+	 * @return string The new address for the text
+	 * @author    Maximilian Doerr (Cyberpower678)
+	 * @license   https://www.gnu.org/licenses/agpl-3.0.txt
+	 * @copyright Copyright (c) 2015-2026, Maximilian Doerr, Internet Archive
+	 */
+	protected static function updateAddress( $old, $new ) {
+		// The URL of the archived page comes after the timestamp.
+		$archive = '/^.*?\/\d{14}(?:[a-z]{2}_)?\/(?:https?:\/\/)?/i';
+		if ( preg_match( $archive, $old, $oldArchive ) && preg_match( $archive, $new, $newArchive ) ) {
+			$page = substr( $old, strlen( $oldArchive[0] ) );
+			if ( rawurldecode( $page ) === rawurldecode( substr( $new, strlen( $newArchive[0] ) ) ) )
+				return $newArchive[0] . $page;
+		}
+
+		return self::wikiSyntaxSanitize( $new );
 	}
 
 	/**
@@ -1272,7 +1317,8 @@ class DataGenerator {
 		$link['newdata']['tag_type'] = "parameter";
 
 		$magicwords = [];
-		if ( isset( $link['original_url'] ) ) {
+		// An archive link has the address of the archive as its original URL.  The citation needs the URL of the archived page.
+		if ( isset( $link['original_url'] ) && $link['is_archive'] === false ) {
 			$magicwords['url'] = $link['original_url'];
 		} elseif ( isset( $link['url'] ) ) {
 			$magicwords['url'] = $link['url'];
@@ -1315,8 +1361,7 @@ class DataGenerator {
 		// The remaining cases will receive a deadurl=no.  These are the cases where dead_only is set to 0.
 		if ( ( $link['tagged_dead'] === true || $link['is_dead'] === true ) ) {
 			$magicwords['is_dead'] = "yes";
-		} elseif ( ( $link['has_archive'] === true && $link['archive_type'] == "invalid" &&
-		            $link['is_archive'] === true ) ||
+		} elseif ( ( $link['has_archive'] === true && $link['is_archive'] === true ) ||
 		          $link['link_type'] == "stray" ) {
 			$magicwords['is_dead'] = "usurp";
 		} else {
