@@ -39,6 +39,34 @@ expectVefsafn( 'http://wayback.vefsafn.is/wayback/20060413000000id_/http://x.is/
 	'convert_archive_url' => true
 ] );
 
+// Old links whose original URL has no scheme, is encoded, or has a single
+// slash after the scheme, all get a full scheme.
+foreach ( [
+	'www.ma.is/ismal/malfraedi/fallord/default.htm' => 'http://www.ma.is/ismal/malfraedi/fallord/default.htm',
+	'http%3A//www.ma.is/default.htm' => 'http://www.ma.is/default.htm',
+	'https%3a%2F%2Fwww.ma.is/default.htm' => 'https://www.ma.is/default.htm',
+	'http:/www.ma.is/default.htm' => 'http://www.ma.is/default.htm',
+	// An encoded original URL is decoded in full, as the archive encoded it in full.
+	'http%3A//artnews.org/pacewildenstein/?exi%3D27615%26Li_Songsong' =>
+		'http://artnews.org/pacewildenstein/?exi=27615&Li_Songsong',
+	// Escapes in an original URL that is not encoded are left as they are.
+	'http://www.ma.is/a?b=c%26d' => 'http://www.ma.is/a?b=c%26d',
+	// A host name that starts like a scheme is not mistaken for one.
+	'ftp.ma.is/pub/' => 'http://ftp.ma.is/pub/'
+] as $original => $normalised ) {
+	expectVefsafn( "http://wayback.vefsafn.is/wayback/20041103014427/$original", [
+		'archive_url' => "https://vefsafn.is/is/20041103014427/$normalised",
+		'url' => $normalised,
+		'archive_time' => 1099446267,
+		'archive_host' => 'vefsafn',
+		'convert_archive_url' => true
+	] );
+	$again = API::resolveVefsafnURL( "https://vefsafn.is/is/20041103014427/$normalised" );
+	if ( $again === [] || isset( $again['convert_archive_url'] ) ) {
+		throw new RuntimeException( "The converted form of $original should resolve unchanged" );
+	}
+}
+
 // A converted URL resolves again as the current form, with no further conversion.
 $converted = API::resolveVefsafnURL( 'http://wayback.vefsafn.is/wayback/20060413000000/http://x.is/' );
 $again = API::resolveVefsafnURL( $converted['archive_url'] );
